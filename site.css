@@ -1350,3 +1350,8 @@ input, select, textarea, .rs-datas, .rh-datas-g { border-radius:var(--raio-btn);
 .pix-grid { grid-template-columns:auto 1fr; gap:20px; }
 .pix-grid > div { min-width:0; }
 .pix-grid .qr svg { width:180px; height:180px; display:block; background:#fff; border-radius:8px; }
+
+/* Gestão: cupons criados pelo dono */
+.tab-rolavel { overflow-x:auto; margin-top:18px; }
+.tab-rolavel table { width:100%; min-width:560px; }
+#cupons-dono { margin-top:18px; }

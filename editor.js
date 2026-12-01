@@ -154,7 +154,40 @@ ED.cupom = () => {
       'Abre uma vez para cada visitante nas páginas do site (não aparece para quem está logado nem nas telas de reserva).') +
     bloco(`E-mails cadastrados <span class="badge">${cs.length}</span>`, cs.length ? `<p class="peq">${usados} cupom(ns) já usado(s) em reservas. <button type="button" class="link-acao" onclick="baixarEmailsCupom()">Baixar lista (CSV)</button></p>
       <table><tr><th>E-mail</th><th>Código</th><th>Desconto</th><th>Pedido em</th><th>Usado</th></tr>${cs.map(c => `<tr><td>${esc(c.email)}</td><td>${esc(c.codigo)}</td><td>${pctTxt(c.porcentagem)}%</td><td>${new Date(c.criado).toLocaleDateString('pt-BR')}</td><td>${c.reserva ? `<a href="#/gestao?aba=reservas&busca=${esc(c.reserva)}">${esc(c.reserva)}</a>` : '—'}</td></tr>`).join('')}</table>`
-      : '<p class="peq">Ninguém pediu o cupom ainda.</p>'));
+      : '<p class="peq">Ninguém pediu o cupom ainda.</p>')) + cuponsDono();
+};
+// ----- cupons criados pelo dono: fica fora do formulário do pop-up (não mexe no que ainda não foi salvo)
+function estadoCupom(c) {
+  if (!c.ativo) return ['cancelada', 'Desativado'];
+  if (c.validade && c.validade < hoje()) return ['cancelada', 'Vencido'];
+  if (c.max_usos && c.usos >= c.max_usos) return ['comprovante', 'Esgotado'];
+  return ['confirmada', 'Ativo'];
+}
+function cuponsDono() {
+  const cs = db.get('cupons_dono');
+  return `<section class="ed-bloco" id="cupons-dono"><h3>Gerar cupom</h3>
+    <p class="peq">Crie um código e passe para quem quiser (WhatsApp, Instagram, hóspedes antigos). O cliente digita na confirmação da reserva.</p>
+    <form onsubmit="event.preventDefault();criarCupom(this)" novalidate>
+      <div class="ed-2"><label class="ed-campo"><span>Código</span><input name="codigo" maxlength="20" autocomplete="off" placeholder="Ex.: VERAO2027" style="text-transform:uppercase"><small>Deixe vazio para o sistema criar um.</small></label>
+      <label class="ed-campo"><span>Desconto (%)</span><input name="porcentagem" type="number" min="1" max="90" step="any" required><small>De 1 a 90.</small></label>
+      <label class="ed-campo"><span>Vale até</span><input name="validade" type="date" min="${hoje()}"><small>Vazio = sem data para acabar.</small></label>
+      <label class="ed-campo"><span>Quantas reservas podem usar</span><input name="max_usos" type="number" min="0" step="1"><small>Vazio = sem limite. Reserva cancelada não conta.</small></label></div>
+      <label class="ed-campo"><span>Anotação (só você vê)</span><input name="obs" maxlength="120" placeholder="Ex.: promoção do Instagram"></label>
+      <button class="btn"><i class="fa fa-ticket-alt"></i> Gerar cupom</button> <span class="cupom-erro" role="alert"></span></form>
+    ${cs.length ? `<div class="tab-rolavel"><table><tr><th>Código</th><th>Desconto</th><th>Vale até</th><th>Usos</th><th>Situação</th><th></th></tr>${cs.map(c => { const [cls, rot] = estadoCupom(c); return `<tr>
+      <td><b>${esc(c.codigo)}</b>${c.obs ? `<br><small>${esc(c.obs)}</small>` : ''}</td><td>${pctTxt(c.porcentagem)}%</td><td>${c.validade ? dBR(c.validade) : 'Sem prazo'}</td><td>${c.usos}${c.max_usos ? ' de ' + c.max_usos : ''}</td><td><span class="status st-${cls}">${rot}</span></td>
+      <td class="acoes"><button type="button" class="link-acao" onclick="navigator.clipboard.writeText('${c.codigo}');toast('Código copiado')">Copiar</button> <button type="button" class="link-acao" onclick="mudarCupom('${c.codigo}','${c.ativo ? 'desativar' : 'ativar'}')">${c.ativo ? 'Desativar' : 'Ativar'}</button>${c.usos ? '' : ` <button type="button" class="link-acao" onclick="mudarCupom('${c.codigo}','excluir')">Excluir</button>`}</td></tr>`; }).join('')}</table></div>` : '<p class="peq" style="margin-top:14px">Nenhum cupom criado ainda.</p>'}</section>`;
+}
+async function redesenharCupons() { await carregarDados(); const el = $('#cupons-dono'); if (el) el.outerHTML = cuponsDono(); }
+window.criarCupom = async f => {
+  const b = f.querySelector('button'), erro = f.querySelector('.cupom-erro'); erro.textContent = ''; b.disabled = true;
+  try { const r = await api('/api/admin/cupons', { metodo: 'POST', dados: Object.fromEntries(new FormData(f)) }); await redesenharCupons(); toast(`Cupom ${r.codigo} criado.`); }
+  catch (e) { erro.textContent = e.message; b.disabled = false; }
+};
+window.mudarCupom = async (cod, acao) => {
+  if (acao === 'excluir' && !confirm(`Excluir o cupom ${cod}?`)) return;
+  try { await api(`/api/admin/cupons/${cod}/${acao}`, { metodo: 'POST' }); await redesenharCupons(); }
+  catch (e) { alert(e.message); }
 };
 window.baixarEmailsCupom = () => {
   const linhas = [['email', 'codigo', 'desconto', 'pedido_em', 'reserva'], ...db.get('cupons').map(c => [c.email, c.codigo, c.porcentagem, c.criado, c.reserva || ''])];
@@ -223,7 +256,7 @@ marcarAlterado = el => { _marcar(el); clearTimeout(tPrevia); tPrevia = setTimeou
 
 // ---------- aba na Gestão ----------
 const INTRO = {
-  cupom: 'Pop-up que oferece um cupom de desconto em troca do e-mail do visitante. O código chega por e-mail e vale uma vez, na reserva.',
+  cupom: 'Crie cupons seus em "Gerar cupom", no fim da página. Acima fica o pop-up que oferece um cupom de desconto em troca do e-mail do visitante. O código chega por e-mail e vale uma vez, na reserva.',
   inicio: 'Textos e fotos da página inicial: topo, chalés, destaques e piscina.',
   chales: 'Cada unidade que aparece em Acomodações e Reservas: nome, capacidade, preço, descrição e fotos.',
   precos: 'Valores cobrados nas reservas, regras de estadia e feriados. Mudanças valem para novas reservas.',

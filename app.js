@@ -14,7 +14,7 @@ async function carregarDados() {
   try {
     if (s?.tipo === 'admin') {
       const d = await api('/api/admin/dados');
-      db._d = { reservas: d.reservas, hospedes: d.hospedes, emails: d.emails, contatos: d.contatos, auditoria: d.auditoria, whatsapp: d.whatsapp, config: d.config, cupons: d.cupons };
+      db._d = { reservas: d.reservas, hospedes: d.hospedes, emails: d.emails, contatos: d.contatos, auditoria: d.auditoria, whatsapp: d.whatsapp, config: d.config, cupons: d.cupons, cupons_dono: d.cupons_dono };
       return;
     }
     const [ocup, eu] = await Promise.all([api('/api/ocupacao'), s?.tipo === 'hospede' ? api('/api/eu').catch(() => null) : null]);
@@ -163,7 +163,7 @@ const aPartirDe = u => Math.min(...[+CMS.precos.semana, +CMS.precos.fds].map(v =
 const ICONES = { wifi: 'fa-wifi', piscina: 'fa-swimmer', estacionamento: 'fa-parking', 'ar-condicionado': 'fa-snowflake', acessibilidade: 'fa-wheelchair', cozinha: 'fa-utensils', ofurô: 'fa-hot-tub' };
 const icone = a => { const k = Object.keys(ICONES).find(k => a.toLowerCase().includes(k)); return `<i class="fa ${k ? ICONES[k] : 'fa-check'}" aria-hidden="true"></i>`; };
 const frases = u => u.resto.filter(l => /\.$/.test(l) && l.length > 40 && !/^(Check-|Trabalhamos|Pagamento|Café da manhã)/.test(l));
-P.acomodacoes = () => banda('Acomodações', 'Acomodações', `${UN.length} unidades no cerrado, perto do Vale da Lua.`) + `<section class="pagina-texto"><div class="container lista-unidades">
+P.acomodacoes = () => banda('Acomodações', 'Acomodações', `${UN.length} unidades no cerrado da Chapada dos Veadeiros.`) + `<section class="pagina-texto"><div class="container lista-unidades">
   ${UN.map(u => `<article class="un-card">
     <a class="un-foto" href="#/unidade/${u.id}" aria-label="Ver ${esc(u.nome)}"><img src="${u.fotos[0] || ''}" alt="" loading="eager" decoding="async"></a>
     <div class="un-info">

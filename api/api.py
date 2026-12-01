@@ -84,6 +84,8 @@ def criar_banco():
         CREATE TABLE IF NOT EXISTS auditoria (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT, quem TEXT, ip TEXT, acao TEXT, detalhe TEXT, resultado TEXT);
         CREATE TABLE IF NOT EXISTS whatsapp (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT, texto TEXT, status TEXT);
         CREATE TABLE IF NOT EXISTS cupons (email TEXT PRIMARY KEY COLLATE NOCASE, codigo TEXT UNIQUE, porcentagem REAL, criado TEXT, reserva TEXT, usado_em TEXT);
+        CREATE TABLE IF NOT EXISTS cupons_dono (codigo TEXT PRIMARY KEY, porcentagem REAL, criado TEXT, validade TEXT,
+          max_usos INTEGER DEFAULT 0, ativo INTEGER DEFAULT 1, obs TEXT);
         ''')
         colunas = {r[1] for r in c.execute('PRAGMA table_info(reservas)')}
         for col in ('lembrete_checkin', 'cobranca_sinal', 'cupom', 'desconto'):
@@ -161,7 +163,7 @@ def molde(corpo):
     return f'''<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#2A2118;line-height:1.55">
 <div style="border-bottom:3px solid #A0522D;padding:14px 0;margin-bottom:18px;font:bold 20px Georgia,serif">Guará Bangalôs</div>
 {corpo}
-<p style="margin-top:28px;font-size:12px;color:#7a6f64">Guará Bangalôs · Vale da Lua, Alto Paraíso de Goiás (GO) · <a href="{SITE_URL}" style="color:#A0522D">{SITE_URL.replace("https://", "")}</a></p></div>'''
+<p style="margin-top:28px;font-size:12px;color:#7a6f64">Guará Bangalôs · Chapada dos Veadeiros, Alto Paraíso de Goiás (GO) · <a href="{SITE_URL}" style="color:#A0522D">{SITE_URL.replace("https://", "")}</a></p></div>'''
 
 
 def enviar_email(para, assunto, corpo, responder_para=None, anexos=None):
@@ -546,7 +548,7 @@ def reservar(req):
         if str(d.get('cupom') or '').strip():
             cp = cupom_valido(c, d.get('cupom'))
             if not cp:
-                raise Erro('Cupom inválido ou já usado. Remova o cupom ou confira o código.', 400, 'cupom')
+                raise Erro('Cupom inválido, vencido ou já usado. Remova o cupom ou confira o código.', 400, 'cupom')
             cupom, desconto = cp['codigo'], round(total * float(cp['porcentagem']) / 100, 2)
             total = round(total - desconto, 2)
             sinal = round(total * float((cms.get('precos') or {}).get('sinal') or 50)) / 100
@@ -662,9 +664,25 @@ def cupom_config(c):
     return ativo and pct > 0, pct
 
 
+def hoje_br():
+    return str((datetime.now(timezone.utc) - timedelta(hours=3)).date())
+
+
+def usos_cupom(c, codigo):
+    """Reservas canceladas não contam: o uso volta a ficar livre."""
+    return c.execute("SELECT count(*) FROM reservas WHERE cupom=? AND status!='cancelada'", (codigo,)).fetchone()[0]
+
+
 def cupom_valido(c, codigo):
-    """Devolve a linha do cupom se o código existe e ainda não foi usado numa reserva ativa."""
+    """Devolve o cupom (criado pelo dono ou pedido no pop-up) se ele ainda pode ser usado."""
     codigo = str(codigo or '').strip().upper()
+    dono = c.execute('SELECT * FROM cupons_dono WHERE codigo=?', (codigo,)).fetchone()
+    if dono:
+        if not dono['ativo'] or (dono['validade'] and hoje_br() > dono['validade']):
+            return None
+        if dono['max_usos'] and usos_cupom(c, codigo) >= dono['max_usos']:
+            return None
+        return dono
     if not re.fullmatch(r'GUARA-[A-Z0-9]{6}', codigo):
         return None
     return c.execute('SELECT * FROM cupons WHERE codigo=? AND reserva IS NULL', (codigo,)).fetchone()
@@ -714,8 +732,51 @@ def cupom_conferir(req, codigo):
     with conexao() as c:
         r = cupom_valido(c, codigo)
     if not r:
-        raise Erro('Cupom inválido ou já usado.', 404, 'cupom')
+        raise Erro('Cupom inválido, vencido ou já usado.', 404, 'cupom')
     return {'codigo': r['codigo'], 'porcentagem': r['porcentagem']}
+
+
+# ----- cupons criados pelo dono (Gestão)
+@rota('POST', '/api/admin/cupons', 'admin')
+def admin_cupom_criar(req):
+    d = req.json
+    codigo = str(d.get('codigo', '')).strip().upper()
+    try:
+        pct, usos = float(d.get('porcentagem') or 0), int(d.get('max_usos') or 0)
+    except (TypeError, ValueError):
+        raise Erro('Confira o desconto e o número de usos.')
+    validade = str(d.get('validade') or '').strip()
+    if codigo and not re.fullmatch(r'[A-Z0-9][A-Z0-9-]{2,19}', codigo):
+        raise Erro('O código deve ter de 3 a 20 letras, números ou hífens, sem espaços nem acentos.', campo='codigo')
+    if not 1 <= pct <= 90: raise Erro('O desconto deve ser de 1% a 90%.', campo='porcentagem')
+    if not 0 <= usos <= 100000: raise Erro('Número de usos inválido.', campo='max_usos')
+    if validade and (not data_iso(validade) or str(data_iso(validade)) != validade or validade < hoje_br()):
+        raise Erro('A validade precisa ser hoje ou uma data futura.', campo='validade')
+    with TRAVA, conexao() as c:
+        existe = lambda x: c.execute('SELECT 1 FROM cupons_dono WHERE codigo=? UNION SELECT 1 FROM cupons WHERE codigo=?', (x, x)).fetchone()
+        while not codigo or (not d.get('codigo') and existe(codigo)):
+            codigo = 'GUARA' + ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(6))
+        # código já usado numa reserva não pode ser recriado com outro desconto
+        if existe(codigo) or c.execute('SELECT 1 FROM reservas WHERE cupom=?', (codigo,)).fetchone():
+            raise Erro('Já existe um cupom com esse código.', campo='codigo')
+        c.execute('INSERT INTO cupons_dono VALUES (?,?,?,?,?,1,?)', (codigo, pct, agora(), validade, usos, str(d.get('obs') or '').strip()[:120]))
+    auditar(req, 'cupom criado', f'{codigo} {pct:g}%')
+    return {'codigo': codigo}
+
+
+@rota('POST', r'/api/admin/cupons/([A-Z0-9-]{3,20})/(ativar|desativar|excluir)', 'admin')
+def admin_cupom_mudar(req, codigo, acao):
+    with TRAVA, conexao() as c:
+        if not c.execute('SELECT 1 FROM cupons_dono WHERE codigo=?', (codigo,)).fetchone():
+            raise Erro('Cupom não encontrado.', 404)
+        if acao == 'excluir':
+            if c.execute('SELECT 1 FROM reservas WHERE cupom=?', (codigo,)).fetchone():
+                raise Erro('Este cupom já foi usado em uma reserva. Desative em vez de excluir.')
+            c.execute('DELETE FROM cupons_dono WHERE codigo=?', (codigo,))
+        else:
+            c.execute('UPDATE cupons_dono SET ativo=? WHERE codigo=?', (1 if acao == 'ativar' else 0, codigo))
+    auditar(req, f'cupom: {acao}', codigo)
+    return {'ok': True}
 
 
 # ----- contato
@@ -752,6 +813,7 @@ def admin_dados(req):
             'contatos': [dict(m) for m in c.execute('SELECT * FROM contatos ORDER BY data DESC LIMIT 300')],
             'auditoria': [dict(m) for m in c.execute('SELECT * FROM auditoria ORDER BY id DESC LIMIT 300')],
             'whatsapp': [dict(m) for m in c.execute('SELECT * FROM whatsapp ORDER BY id DESC LIMIT 100')],
+            'cupons_dono': [{**dict(m), 'usos': usos_cupom(c, m['codigo'])} for m in c.execute('SELECT * FROM cupons_dono ORDER BY criado DESC').fetchall()],
             'cupons': [dict(m) for m in c.execute('SELECT * FROM cupons ORDER BY criado DESC')],
             'config': {'email': bool(RESEND_KEY), 'whatsapp': WPP_MODO or '', 'lembrete_dias': LEMBRETE_DIAS},
         }

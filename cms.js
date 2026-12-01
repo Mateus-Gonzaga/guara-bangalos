@@ -34,7 +34,7 @@ const CMS_PADRAO = () => ({
   contato: { telefone: '(61) 99175-6887', whatsapp: '5561991756887', instagram: 'guarabangalos_chapada', email: 'guarabangaloschapada@gmail.com' },
   home: {
     titulo: 'Guará Bangalôs',
-    subtitulo: 'Bangalôs no cerrado da Chapada dos Veadeiros, na região do Vale da Lua, em Alto Paraíso de Goiás.',
+    subtitulo: 'Bangalôs no cerrado da Chapada dos Veadeiros, em Alto Paraíso de Goiás.',
     heroFoto: 'img/guara/por-do-sol-1-ia.webp',
     chalesTitulo: 'Conheça nossos bangalôs',
     chalesTexto: 'Quatro bangalôs e uma casa para grupos, espalhados pelo cerrado.\n\nCada bangalô tem quarto, banheiro, cozinha, deck e ofurô com água aquecida.',
@@ -59,13 +59,13 @@ const CMS_PADRAO = () => ({
   },
   local: {
     titulo: 'Como chegar ao Guará Bangalôs',
-    endereco: 'Região do Vale da Lua\nAlto Paraíso de Goiás · 73770-000',
-    enderecoCompleto: 'Vale da Lua, Alto Paraíso de Goiás - GO, 73770-000',
-    lat: '-14.1772768', lng: '-47.7788036',
+    endereco: 'Estrada sem nome, zona rural\nAlto Paraíso de Goiás · GO · 73770-000',
+    enderecoCompleto: 'Estrada Sem Nome, Alto Paraíso de Goiás - GO, 73770-000 (GPS: -13.887315, -47.246414)',
+    lat: '-13.887315', lng: '-47.246414',
     passos: [
       { titulo: 'Alto Paraíso de Goiás', sub: 'Cerca de 230 km de Brasília' },
-      { titulo: 'GO-239, sentido São Jorge', sub: 'Estrada para a vila de São Jorge' },
-      { titulo: 'Guará Bangalôs', sub: 'Região do Vale da Lua' },
+      { titulo: 'Siga a rota do GPS', sub: 'A estrada não tem nome: use os botões do mapa' },
+      { titulo: 'Guará Bangalôs', sub: 'Zona rural de Alto Paraíso de Goiás' },
     ],
   },
   precos: { semana: 550, fds: 680, feriado: 750, reveillon: 900, extra: 80, minNoites: 2, sinal: 50, diasFds: [5, 6, 0] },

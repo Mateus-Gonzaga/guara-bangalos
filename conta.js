@@ -695,7 +695,7 @@ const comCupom = o => {
 };
 const caixaCupom = o => cupomAplicado
   ? `<div class="cupom-aplicado"><span><i class="fa fa-ticket-alt" aria-hidden="true"></i> Cupom <b>${esc(cupomAplicado.codigo)}</b> · ${pctTxt(cupomAplicado.porcentagem)}% de desconto</span><span>− ${fmt(o.desconto)}</span><button type="button" class="link-acao" onclick="tirarCupom()">remover</button></div>`
-  : `<form class="cupom-campo" onsubmit="event.preventDefault();aplicarCupom(this)"><label>Cupom de desconto<span><input name="cupom" autocomplete="off" placeholder="GUARA-XXXXXX" maxlength="12"><button class="btn btn-sm btn-claro">Aplicar</button></span></label><small class="cupom-ret" role="status"></small></form>`;
+  : `<form class="cupom-campo" onsubmit="event.preventDefault();aplicarCupom(this)"><label>Cupom de desconto<span><input name="cupom" autocomplete="off" placeholder="Digite o código" maxlength="20"><button class="btn btn-sm btn-claro">Aplicar</button></span></label><small class="cupom-ret" role="status"></small></form>`;
 
 // ---------- menu conforme quem está logado ----------
 function atualizarMenu() {
