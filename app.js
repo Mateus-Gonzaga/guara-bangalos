@@ -360,6 +360,7 @@ function render() {
   window.scrollTo(0, 0);
   negritoChapada(document.body);
   if (typeof agendarCupom === 'function') agendarCupom();
+  if (typeof montarGoogle === 'function') montarGoogle();
   animar();
 }
 

@@ -243,6 +243,7 @@ P.reservar = q => {
         <label>E-mail ou CPF <span class="star">*</span><input name="usuario" required></label>
         <label>Senha <span class="star">*</span><input type="password" name="senha" required></label>
         <button class="btn btn-block">Acessar</button><div id="ret-login"></div></form>
+      ${blocoGoogle(decodeURIComponent(voltar))}
       <p style="margin-top:14px">Não possui uma conta? <a href="#/cadastro?volta=${voltar}">Cadastre-se</a></p></div></div>`;
   return banda('Reservas') + `<section class="page-body layout-confirmacaoreserva"><div class="container"><div class="checkout">
     ${dados}
@@ -387,10 +388,43 @@ P.login = q => {
     <label class="check"><input type="checkbox" name="lembrar"> Manter conectado</label>
     <button class="btn btn-block">Entrar</button><div id="ret-login"></div>
     <a class="btn-codigo" href="#/login?view=codigo${v}"><i class="far fa-envelope"></i> Entrar com código por e-mail</a>
+    ${blocoGoogle(q.volta)}
     <div class="login-links"><a href="#/login?view=reset">Esqueceu sua senha?</a><a href="#/cadastro${q.volta ? '?volta=' + encodeURIComponent(q.volta) : ''}">Criar conta de hóspede</a></div>
     <a class="voltar-site" href="#/">← Voltar ao site</a>
   </form></section>`;
 };
+
+// ---------- Entrar / cadastrar com Google (Google Identity Services) ----------
+let GOOGLE_ID = null;
+const googlePronto = api('/api/saude').then(s => { GOOGLE_ID = s.google || ''; }).catch(() => { GOOGLE_ID = ''; });
+const blocoGoogle = volta => `<div class="google-entrar" data-volta="${esc(volta || '')}" hidden><span class="ou">ou</span><div class="g-btn"></div><p class="ret-google" role="alert"></p></div>`;
+function carregarGoogle() {
+  return window.google?.accounts?.id ? Promise.resolve() : new Promise((ok, erro) => {
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = ok; s.onerror = erro; document.head.appendChild(s);
+  });
+}
+async function montarGoogle() {
+  const caixas = document.querySelectorAll('.google-entrar'); if (!caixas.length) return;
+  await googlePronto; if (!GOOGLE_ID) return;
+  try { await carregarGoogle(); } catch (e) { return; }
+  google.accounts.id.initialize({ client_id: GOOGLE_ID, callback: entrarGoogle, ux_mode: 'popup', locale: 'pt-BR' });
+  caixas.forEach(cx => {
+    cx.hidden = false;
+    const larg = Math.min(400, Math.max(220, cx.clientWidth || 320));
+    google.accounts.id.renderButton(cx.querySelector('.g-btn'), { theme: 'outline', size: 'large', text: cx.closest('.cadastro') ? 'signup_with' : 'continue_with', shape: 'rectangular', width: larg, locale: 'pt-BR' });
+  });
+}
+window.montarGoogle = montarGoogle;
+async function entrarGoogle(resp) {
+  const cx = document.querySelector('.google-entrar'), volta = cx?.dataset.volta || '', out = cx?.querySelector('.ret-google');
+  try {
+    const r = await api('/api/login-google', { metodo: 'POST', dados: { credencial: resp.credential, lembrar: true } });
+    entrarComo({ tipo: r.tipo, token: r.token }, true);
+    if (r.completar) { toast('Falta pouco: complete seu CPF e celular.'); return irPara('#/meus-dados?completar=1' + (volta ? '&volta=' + encodeURIComponent(volta) : '')); }
+    await irPara(destino(volta, r.tipo === 'admin' ? '#/gestao' : '#/minhas-reservas'));
+  } catch (e) { if (out) out.textContent = e.message; else alert(e.message); }
+}
 
 // o servidor bloqueia depois de 5 tentativas erradas por 5 minutos
 window.entrar = (f, volta) => ocupado_(f, async () => {
@@ -437,6 +471,7 @@ const ESTADOS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT
 P.cadastro = q => `<section class="page-body"><div class="container"><div class="cadastro">
   <h1 class="art-title">Crie sua conta</h1>
   <p class="sub-cad">Preencha todos os dados e depois acesse com seu e-mail e senha para efetivar sua pré-reserva.</p>
+  ${blocoGoogle(q.volta)}
   <form onsubmit="event.preventDefault();cadastrar(this,'${esc(q.volta || '')}')" novalidate>
     <label>Nome completo:<input name="nome" required autocomplete="name"></label>
     <label>CPF:<input name="cpf" required inputmode="numeric" placeholder="000.000.000-00" oninput="mascaraCPF(this)"></label>
@@ -505,19 +540,20 @@ const diasAte = iso => Math.round((new Date(iso + 'T12:00') - new Date(hoje() + 
 const podeCancelar = r => r.status === 'aguardando' || (r.status !== 'cancelada' && diasAte(r.entrada) >= 15);
 
 // ----- Meus dados (melhoria) -----
-P['meus-dados'] = () => {
+P['meus-dados'] = q => {
   const h = hospedeAtual(); if (!h) return irParaLogin();
-  return areaHospede(h, 'dados', `<div class="ah-dados"><section class="ah-caixa"><h2>Dados pessoais</h2>
+  const falta = !h.cpf || soDig(h.celular).length < 10;
+  return areaHospede(h, 'dados', `${falta ? `<p class="aviso completar"><i class="fa fa-info-circle"></i> Para reservar, complete seu <b>CPF</b> e <b>celular</b> e clique em Salvar dados.</p>` : ''}<div class="ah-dados"><section class="ah-caixa"><h2>Dados pessoais</h2>
   <form class="cadastro" onsubmit="event.preventDefault();salvarDados(this)" novalidate>
     <label>Nome completo:<input name="nome" value="${esc(h.nome)}" required></label>
-    <label>CPF:<input value="${fmtCPF(h.cpf)}" disabled></label>
+    <label>CPF:${h.cpf ? `<input value="${fmtCPF(h.cpf)}" disabled>` : `<input name="cpf" required inputmode="numeric" placeholder="000.000.000-00" oninput="mascaraCPF(this)">`}</label>
     <label>Celular:<input type="tel" name="celular" value="${esc(h.celular)}" oninput="mascaraCel(this)" required></label>
     <label>E-mail:<input type="email" name="email" value="${esc(h.email)}" required></label>
     <label class="estado">Estado:<select name="estado"><option value="">Selecione...</option>${ESTADOS.map(e => `<option ${e === h.estado ? 'selected' : ''}>${e}</option>`).join('')}</select></label>
     <button class="btn">Salvar dados</button><div id="ret-dados"></div></form></section>
   <section class="ah-caixa"><h2>Alterar senha</h2>
   <form class="cadastro" onsubmit="event.preventDefault();alterarSenha(this)" novalidate>
-    <label>Senha atual:${campoSenha('atual', 'required autocomplete="current-password"')}</label>
+    ${h.tem_senha === false ? '<p class="peq">Sua conta usa o Google para entrar. Se quiser, crie uma senha para entrar também com e-mail.</p>' : `<label>Senha atual:${campoSenha('atual', 'required autocomplete="current-password"')}</label>`}
     <label>Nova senha:${campoSenha('senha', 'required minlength="6" autocomplete="new-password" oninput="medirSenha(this)"')}<div class="forca" data-n=""><i></i><i></i><i></i><i></i><span></span></div></label>
     <label>Confirme a nova senha:${campoSenha('conf', 'required autocomplete="new-password"')}</label>
     <button class="btn">Alterar senha</button><div id="ret-senha"></div></form></section></div>`);
@@ -526,9 +562,12 @@ window.salvarDados = f => ocupado_(f, async () => {
   const d = Object.fromEntries(new FormData(f)); limparErros(f);
   if (d.nome.trim().split(/\s+/).length < 2) return erroCampo(f, 'nome', 'Informe nome e sobrenome.');
   if (soDig(d.celular).length < 10) return erroCampo(f, 'celular', 'Celular incompleto.');
+  if ('cpf' in d && !cpfValido(d.cpf)) return erroCampo(f, 'cpf', 'CPF inválido.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return erroCampo(f, 'email', 'E-mail inválido.');
   try { await api('/api/eu', { metodo: 'PUT', dados: d }); await carregarDados(); }
   catch (e) { return erroServidor(f, e, '#ret-dados'); }
+  const volta = new URLSearchParams(location.hash.split('?')[1] || '').get('volta');
+  if (volta) { toast('Cadastro completo!'); location.hash = volta; return; }
   $('#ret-dados').innerHTML = '<p class="aviso">Dados salvos.</p>';
 });
 window.alterarSenha = f => ocupado_(f, async () => {

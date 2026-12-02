@@ -1355,3 +1355,11 @@ input, select, textarea, .rs-datas, .rh-datas-g { border-radius:var(--raio-btn);
 .tab-rolavel { overflow-x:auto; margin-top:18px; }
 .tab-rolavel table { width:100%; min-width:560px; }
 #cupons-dono { margin-top:18px; }
+
+/* Entrar com Google */
+.google-entrar { margin:16px 0 4px; text-align:center; }
+.google-entrar .ou { display:flex; align-items:center; gap:12px; color:var(--suave); font-size:13px; margin-bottom:12px; }
+.google-entrar .ou::before, .google-entrar .ou::after { content:""; flex:1; height:1px; background:#E3DBD2; }
+.google-entrar .g-btn { display:flex; justify-content:center; min-height:44px; }
+.ret-google { color:#B5462A; font-size:14px; margin:8px 0 0; }
+.aviso.completar { margin:0 0 16px; }

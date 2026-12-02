@@ -14,6 +14,7 @@ Configuração por variáveis de ambiente (em produção: /etc/guara-api.env):
   ADMIN_USUARIO      usuário da Gestão (padrão admin)
   ADMIN_SENHA_HASH   gerado com: python3 api.py --hash-senha
   SITE_URL           ex.: https://guarabangalos.com.br
+  GOOGLE_CLIENT_ID   ID do cliente OAuth (Web) do Google para "Entrar com Google" (vazio = botão escondido)
   CORS_ORIGENS       origens extras separadas por vírgula (ex.: o GitHub Pages)
   WHATSAPP_NUMERO    celular da pousada com DDI e DDD, só números (ex.: 5561999998888)
   WHATSAPP_MODO      evolution ou callmebot (vazio = sem aviso por WhatsApp)
@@ -36,6 +37,7 @@ EMAIL_POUSADA = os.environ.get('EMAIL_POUSADA', 'guarabangaloschapada@gmail.com'
 ADMIN_USUARIO = os.environ.get('ADMIN_USUARIO', 'admin').lower()
 ADMIN_SENHA_HASH = os.environ.get('ADMIN_SENHA_HASH', '')
 SITE_URL = os.environ.get('SITE_URL', 'https://guarabangalos.com.br').rstrip('/')
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
 CORS = {o.strip() for o in os.environ.get('CORS_ORIGENS', '').split(',') if o.strip()}
 WPP_NUMERO = re.sub(r'\D', '', os.environ.get('WHATSAPP_NUMERO', ''))
 WPP_MODO = os.environ.get('WHATSAPP_MODO', '').strip().lower() if WPP_NUMERO else ''
@@ -91,6 +93,8 @@ def criar_banco():
         for col in ('lembrete_checkin', 'cobranca_sinal', 'cupom', 'desconto'):
             if col not in colunas:
                 c.execute(f'ALTER TABLE reservas ADD COLUMN {col} TEXT')
+        if 'google_sub' not in {r[1] for r in c.execute('PRAGMA table_info(hospedes)')}:
+            c.execute('ALTER TABLE hospedes ADD COLUMN google_sub TEXT')
 
 
 def auditar(req, acao, detalhe='', resultado='ok', quem=None):
@@ -293,7 +297,7 @@ class Erro(Exception):
 
 
 def publico_hospede(h):
-    return {k: h[k] for k in ('id', 'criado', 'nome', 'cpf', 'celular', 'email', 'estado')}
+    return {**{k: h[k] for k in ('id', 'criado', 'nome', 'cpf', 'celular', 'email', 'estado')}, 'tem_senha': bool(h['senha']), 'google': bool(h['google_sub'])}
 
 
 def publica_reserva(r):
@@ -315,7 +319,7 @@ def rota(metodo, padrao, quem=None):
 
 @rota('GET', '/api/saude')
 def saude(req):
-    return {'ok': True, 'email': bool(RESEND_KEY), 'whatsapp': bool(WPP_MODO)}
+    return {'ok': True, 'email': bool(RESEND_KEY), 'whatsapp': bool(WPP_MODO), 'google': GOOGLE_CLIENT_ID}
 
 
 @rota('GET', '/api/ocupacao')
@@ -413,6 +417,53 @@ def login(req):
     raise Erro('Usuário ou senha inválidos.' + (f' Restam {restam} tentativa(s).' if restam <= 2 else ''), 401)
 
 
+def conferir_google(credencial):
+    """Confere no Google o token do botão "Entrar com Google" e devolve os dados da pessoa."""
+    if not GOOGLE_CLIENT_ID:
+        raise Erro('Entrar com Google ainda não está disponível.', 503)
+    if not re.fullmatch(r'[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+', str(credencial or '')):
+        raise Erro('Não foi possível entrar com Google. Tente de novo.', 401)
+    url = 'https://oauth2.googleapis.com/tokeninfo?' + urllib.parse.urlencode({'id_token': credencial})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'guara-api/1'}), timeout=10) as r:
+            t = json.loads(r.read())
+    except Exception:
+        raise Erro('Não foi possível entrar com Google. Tente de novo.', 401)
+    if (t.get('aud') != GOOGLE_CLIENT_ID or t.get('iss') not in ('accounts.google.com', 'https://accounts.google.com')
+            or str(t.get('email_verified')).lower() != 'true' or int(t.get('exp') or 0) < time.time() or not t.get('sub')):
+        raise Erro('Não foi possível entrar com Google. Tente de novo.', 401)
+    return t
+
+
+@rota('POST', '/api/login-google')
+def login_google(req):
+    if limite('login:' + req.ip, 10, 300):
+        raise Erro('Muitas tentativas. Tente de novo em alguns minutos.', 429)
+    t = conferir_google(req.json.get('credencial'))
+    email, sub = str(t['email']).strip(), str(t['sub'])
+    nome = (str(t.get('name') or '').strip() or email.split('@')[0])[:120]
+    lembrar = bool(req.json.get('lembrar', True))
+    with TRAVA, conexao() as c:
+        if email.lower() == ADMIN_USUARIO:
+            auditar(req, 'login da Gestão (Google)', quem='admin')
+            return {'token': nova_sessao(c, 'admin', None, lembrar), 'tipo': 'admin'}
+        h = c.execute('SELECT * FROM hospedes WHERE google_sub=?', (sub,)).fetchone() or \
+            c.execute('SELECT * FROM hospedes WHERE email=?', (email,)).fetchone()
+        novo = not h
+        if novo:
+            hid = novo_id('H')
+            c.execute('INSERT INTO hospedes (id,criado,nome,cpf,celular,email,estado,senha,google_sub) VALUES (?,?,?,NULL,?,?,?,NULL,?)',
+                      (hid, agora(), nome, '', email, '', sub))
+            h = c.execute('SELECT * FROM hospedes WHERE id=?', (hid,)).fetchone()
+        elif not h['google_sub']:
+            c.execute('UPDATE hospedes SET google_sub=? WHERE id=?', (sub, h['id']))
+        token = nova_sessao(c, 'hospede', h['id'], lembrar)
+    auditar(req, 'cadastro com Google' if novo else 'login de hóspede (Google)', quem=h['id'])
+    if novo:
+        enviar_email(email, '[Guará Bangalôs] Cadastro realizado', f'<p>Olá, {esc(nome)}!</p><p>Sua conta no site da Guará Bangalôs foi criada com o Google. Para reservar, complete seu CPF e celular em Meus dados.</p>')
+    return {'token': token, 'tipo': 'hospede', 'completar': not (h['cpf'] and len(so_dig(h['celular'])) >= 10)}
+
+
 @rota('POST', '/api/sair')
 def sair(req):
     if req.token:
@@ -502,6 +553,12 @@ def eu_salvar(req):
         h = c.execute('SELECT * FROM hospedes WHERE id=?', (req.hospede,)).fetchone()
         if c.execute('SELECT 1 FROM hospedes WHERE email=? AND id!=?', (email, h['id'])).fetchone():
             raise Erro('Este e-mail já é usado por outra conta.', campo='email')
+        if not h['cpf']:
+            cpf = so_dig(d.get('cpf'))
+            if not cpf_valido(cpf): raise Erro('CPF inválido.', campo='cpf')
+            if c.execute('SELECT 1 FROM hospedes WHERE cpf=?', (cpf,)).fetchone():
+                raise Erro('Já existe uma conta com este CPF. Entre com ela ou fale conosco.', campo='cpf')
+            c.execute('UPDATE hospedes SET cpf=? WHERE id=?', (cpf, h['id']))
         c.execute('UPDATE hospedes SET nome=?, celular=?, email=?, estado=? WHERE id=?', (nome, str(d.get('celular', ''))[:20], email, str(d.get('estado', ''))[:2], h['id']))
     if h['email'].lower() != email.lower():
         enviar_email(h['email'], '[Guará Bangalôs] E-mail da conta alterado', f'<p>O e-mail da sua conta foi alterado para {esc(email)}. Se não foi você, fale conosco.</p>')
@@ -513,7 +570,7 @@ def eu_senha(req):
     d = req.json
     with conexao() as c:
         h = c.execute('SELECT * FROM hospedes WHERE id=?', (req.hospede,)).fetchone()
-        if not confere_senha(str(d.get('atual', '')), h['senha']): raise Erro('Senha atual incorreta.', campo='atual')
+        if h['senha'] and not confere_senha(str(d.get('atual', '')), h['senha']): raise Erro('Senha atual incorreta.', campo='atual')
         if len(str(d.get('senha', ''))) < 6: raise Erro('A senha precisa ter pelo menos 6 caracteres.', campo='senha')
         c.execute('UPDATE hospedes SET senha=? WHERE id=?', (hash_senha(d['senha']), h['id']))
     enviar_email(h['email'], '[Guará Bangalôs] Sua senha foi alterada', '<p>A senha da sua conta foi alterada. Se não foi você, fale conosco pelo WhatsApp.</p>')
@@ -536,6 +593,8 @@ def reservar(req):
     if adultos < 1 or criancas < 0 or bebe < 0: raise Erro('Dados da reserva inválidos.')
     with TRAVA, conexao() as c:
         h = c.execute('SELECT * FROM hospedes WHERE id=?', (req.hospede,)).fetchone()
+        if not h['cpf'] or len(so_dig(h['celular'])) < 10:
+            raise Erro('Complete seu CPF e celular em Meus dados antes de reservar.', 428)
         cms = cms_atual(c)
         if not cms:
             raise Erro('Reservas pelo site ainda não foram ativadas. Fale conosco pelo WhatsApp.', 503)
