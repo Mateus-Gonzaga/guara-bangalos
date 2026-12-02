@@ -69,5 +69,5 @@ chmod 755 /etc/cron.daily/guara-backup
 systemctl daemon-reload
 systemctl enable guara-api >/dev/null
 systemctl restart guara-api
-sleep 1
+sleep 3
 curl -fsS http://127.0.0.1:8093/api/saude && echo
