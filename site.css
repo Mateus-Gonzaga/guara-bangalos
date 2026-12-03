@@ -1363,3 +1363,5 @@ input, select, textarea, .rs-datas, .rh-datas-g { border-radius:var(--raio-btn);
 .google-entrar .g-btn { display:flex; justify-content:center; min-height:44px; }
 .ret-google { color:#B5462A; font-size:14px; margin:8px 0 0; }
 .aviso.completar { margin:0 0 16px; }
+.cupom-aplicado.invalido { border-color:#B5462A; background:#FBEDE7; color:#7a2e1c; }
+.cupom-aplicado.invalido i { color:#B5462A; }

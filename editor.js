@@ -69,7 +69,7 @@ window.salvarSecao = async f => {
   if (!await salvarCMS()) return;
   montarUnidades(); f.classList.remove('alterado');
   toast('Alterações salvas. O site já mostra a nova versão.');
-  render(); recarregarPrevia();
+  render({ manter: true }); recarregarPrevia();
 };
 const EXTRA = {
   precos(f) {
@@ -85,7 +85,7 @@ const formulario = (secao, corpo, extra = '') => `<form class="ed-form" ${extra 
     <button type="button" class="btn btn-claro ed-descartar" onclick="descartar()">Descartar</button><button class="btn">Salvar alterações</button></div>
   ${corpo}</form>`;
 const bloco = (tit, corpo, dica = '') => `<fieldset class="ed-bloco"><legend>${tit}</legend>${dica ? `<p class="ed-onde"><i class="far fa-eye"></i> ${dica}</p>` : ''}${corpo}</fieldset>`;
-window.descartar = () => { const f = document.querySelector('.ed-form'); if (f) f.classList.remove('alterado'); render(); recarregarPrevia(); toast('Alterações descartadas.'); };
+window.descartar = () => { const f = document.querySelector('.ed-form'); if (f) f.classList.remove('alterado'); render({ manter: true }); recarregarPrevia(); toast('Alterações descartadas.'); };
 
 // ---------- seções ----------
 const ED = {};
@@ -118,7 +118,7 @@ window.novaUnidade = async () => {
 window.excluirUnidade = async i => {
   const u = CMS.unidades[i];
   if (!confirm(`Excluir "${u.nome}" do site? As reservas antigas dela continuam no histórico.`)) return;
-  CMS.unidades.splice(i, 1); await salvarCMS(); montarUnidades(); toast('Unidade excluída.'); render();
+  CMS.unidades.splice(i, 1); await salvarCMS(); montarUnidades(); toast('Unidade excluída.'); render({ manter: true });
 };
 
 const DIAS_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];

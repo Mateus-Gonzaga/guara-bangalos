@@ -183,8 +183,9 @@ function reservaHTML() {
 P.reservas = q => {
   if (!cal.u || !unidade(cal.u) || (q.unidade && +q.unidade !== cal.u)) cal = { ...cal, u: +(q.unidade || (unidade(cal.u) ? cal.u : UN[0].id)), ent: null, sai: null };
   if (q.adultos) { cal.ad = +q.adultos || 2; cal.cr = +q.criancas || 0; cal.bb = +q.bebe || 0; }
-  const temBusca = q.entrada && q.saida && q.saida > q.entrada;
+  const temBusca = q.entrada && q.saida && q.saida > q.entrada && cal.busca !== location.hash;
   if (temBusca) {
+    cal.busca = location.hash;
     const regra = regraPeriodo(q.entrada, q.saida);
     const livre = UN.find(x => x.id === cal.u && !ocupado(x.id, q.entrada, q.saida)) || UN.find(x => !ocupado(x.id, q.entrada, q.saida));
     if (!regra && livre) { cal = { ...cal, u: livre.id, ent: q.entrada, sai: q.saida, msg: '' }; }
@@ -268,7 +269,7 @@ window.confirmarReserva = f => ocupado_(f, async () => {
   if (!h) return;
   const o = orcamento(u, q.entrada, q.saida, q.adultos, q.criancas);
   const d = Object.fromEntries(new FormData(f));
-  if (cupomAplicado) d.cupom = cupomAplicado.codigo;
+  if (cupomAplicado && !cupomForaDaData()) d.cupom = cupomAplicado.codigo;
   try {
     const r = await api('/api/reservas', { metodo: 'POST', dados: {
       unidade: u.id, entrada: q.entrada, saida: q.saida, adultos: +q.adultos, criancas: +q.criancas, bebe: +(q.bebe || 0),
@@ -720,20 +721,28 @@ document.addEventListener('mouseout', e => { if (!e.relatedTarget && e.clientY <
 
 // ---------- cupom na confirmação da reserva ----------
 let cupomAplicado = null; // { codigo, porcentagem }
+// data de entrada da estadia que está na tela (calendário ou confirmação)
+const entradaNaTela = () => /^#\/reservas/.test(location.hash) ? cal.ent : new URLSearchParams(location.hash.split('?')[1] || '').get('entrada');
+const redesenharReserva = () => { if ($('#reserva-app')) redesenharCal(); else render({ manter: true }); };
 window.aplicarCupom = async f => {
   const cod = f.cupom.value.trim().toUpperCase(), out = f.querySelector('.cupom-ret');
   if (!cod) return;
   const b = f.querySelector('button'); b.disabled = true;
-  try { cupomAplicado = await api('/api/cupom/' + encodeURIComponent(cod)); render(); }
+  const ent = entradaNaTela();
+  try { cupomAplicado = await api('/api/cupom/' + encodeURIComponent(cod) + (ent ? '?entrada=' + ent : '')); redesenharReserva(); }
   catch (e) { out.innerHTML = `<span class="erro">${esc(e.message)}</span>`; b.disabled = false; }
 };
-window.tirarCupom = () => { cupomAplicado = null; render(); };
+window.tirarCupom = () => { cupomAplicado = null; redesenharReserva(); };
+// cupom com validade só desconta se a entrada for até o último dia dele
+const cupomForaDaData = () => cupomAplicado?.validade && entradaNaTela() && entradaNaTela() > cupomAplicado.validade;
 const comCupom = o => {
-  if (!cupomAplicado) return { ...o, desconto: 0 };
+  if (!cupomAplicado || cupomForaDaData()) return { ...o, desconto: 0 };
   const desconto = Math.round(o.total * cupomAplicado.porcentagem) / 100, total = Math.round((o.total - desconto) * 100) / 100;
   return { ...o, desconto, total, sinal: Math.round(total * (+CMS.precos.sinal || 50)) / 100 };
 };
-const caixaCupom = o => cupomAplicado
+const caixaCupom = o => cupomAplicado && cupomForaDaData()
+  ? `<div class="cupom-aplicado invalido"><span><i class="fa fa-exclamation-circle" aria-hidden="true"></i> Cupom inválido para essa data: o <b>${esc(cupomAplicado.codigo)}</b> vale para entradas até ${dBR(cupomAplicado.validade)}.</span><button type="button" class="link-acao" onclick="tirarCupom()">remover</button></div>`
+  : cupomAplicado
   ? `<div class="cupom-aplicado"><span><i class="fa fa-ticket-alt" aria-hidden="true"></i> Cupom <b>${esc(cupomAplicado.codigo)}</b> · ${pctTxt(cupomAplicado.porcentagem)}% de desconto</span><span>− ${fmt(o.desconto)}</span><button type="button" class="link-acao" onclick="tirarCupom()">remover</button></div>`
   : `<form class="cupom-campo" onsubmit="event.preventDefault();aplicarCupom(this)"><label>Cupom de desconto<span><input name="cupom" autocomplete="off" placeholder="Digite o código" maxlength="20"><button class="btn btn-sm btn-claro">Aplicar</button></span></label><small class="cupom-ret" role="status"></small></form>`;
 

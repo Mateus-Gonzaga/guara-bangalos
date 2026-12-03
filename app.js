@@ -26,7 +26,7 @@ async function carregarDados() {
 }
 const dadosProntos = cmsPronto.then(carregarDados);
 // recarrega e redesenha (depois de uma ação ou ao navegar logado)
-async function atualizar() { await carregarDados(); render(); }
+async function atualizar() { await carregarDados(); render({ manter: true }); }
 
 // ---------- unidades ----------
 let UN = [];
@@ -346,7 +346,9 @@ P.certificado = () => artigo('Certificado Cadastur', 0, null, CMS.paginas.certif
 P['404'] = () => banda('Página não encontrada') + `<section class="centro"><a class="btn" href="#/">Voltar ao início</a></section>`;
 
 // ---------- roteador ----------
-function render() {
+// render(): troca de página volta ao topo; render({ manter: true }) redesenha no mesmo lugar
+function render(opcoes = {}) {
+  const yAntes = window.scrollY;
   const [path, qs] = location.hash.replace(/^#\/?/, '').split('?');
   const [rota, arg] = path.split('/');
   const q = Object.fromEntries(new URLSearchParams(qs || ''));
@@ -357,7 +359,7 @@ function render() {
   atualizarMenu();
   aplicarGlobais();
   document.body.classList.remove('menu-aberto');
-  window.scrollTo(0, 0);
+  window.scrollTo(0, opcoes.manter ? yAntes : 0);
   negritoChapada(document.body);
   if (typeof agendarCupom === 'function') agendarCupom();
   if (typeof montarGoogle === 'function') montarGoogle();
@@ -438,5 +440,5 @@ $('#offcanvas').addEventListener('click', e => { if (e.target.tagName === 'A') d
 addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('menu-aberto'); });
 addEventListener('hashchange', render);
 // logado, os dados podem ter mudado no servidor: busca de novo ao trocar de página
-addEventListener('hashchange', () => { if (sessao()) carregarDados().then(render); });
+addEventListener('hashchange', () => { if (sessao()) carregarDados().then(() => render({ manter: true })); });
 // a primeira renderização acontece no fim de conta.js

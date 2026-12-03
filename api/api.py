@@ -605,7 +605,7 @@ def reservar(req):
         total, sinal = total_srv, sinal_srv
         cupom, desconto = None, 0.0
         if str(d.get('cupom') or '').strip():
-            cp = cupom_valido(c, d.get('cupom'))
+            cp = cupom_valido(c, d.get('cupom'), ent)
             if not cp:
                 raise Erro('Cupom inválido, vencido ou já usado. Remova o cupom ou confira o código.', 400, 'cupom')
             cupom, desconto = cp['codigo'], round(total * float(cp['porcentagem']) / 100, 2)
@@ -732,13 +732,16 @@ def usos_cupom(c, codigo):
     return c.execute("SELECT count(*) FROM reservas WHERE cupom=? AND status!='cancelada'", (codigo,)).fetchone()[0]
 
 
-def cupom_valido(c, codigo):
-    """Devolve o cupom (criado pelo dono ou pedido no pop-up) se ele ainda pode ser usado."""
+def cupom_valido(c, codigo, entrada=None):
+    """Devolve o cupom (criado pelo dono ou pedido no pop-up) se ele ainda pode ser usado.
+    Com validade, a data de entrada da estadia precisa ser até o último dia do cupom."""
     codigo = str(codigo or '').strip().upper()
     dono = c.execute('SELECT * FROM cupons_dono WHERE codigo=?', (codigo,)).fetchone()
     if dono:
         if not dono['ativo'] or (dono['validade'] and hoje_br() > dono['validade']):
             return None
+        if dono['validade'] and entrada and str(entrada) > dono['validade']:
+            raise Erro(f"Cupom inválido para essa data: o {codigo} vale para entradas até {dbr(dono['validade'])}.", 400, 'cupom')
         if dono['max_usos'] and usos_cupom(c, codigo) >= dono['max_usos']:
             return None
         return dono
@@ -788,11 +791,13 @@ def cupom_conferir(req, codigo):
     if limite('cupchk:' + req.ip, 20, 600):
         raise Erro('Muitas tentativas. Tente de novo em alguns minutos.', 429)
     registra('cupchk:' + req.ip)
+    entrada = data_iso(req.query.get('entrada', ''))
     with conexao() as c:
-        r = cupom_valido(c, codigo)
+        r = cupom_valido(c, codigo, entrada)
     if not r:
         raise Erro('Cupom inválido, vencido ou já usado.', 404, 'cupom')
-    return {'codigo': r['codigo'], 'porcentagem': r['porcentagem']}
+    validade = r['validade'] if 'validade' in r.keys() else None
+    return {'codigo': r['codigo'], 'porcentagem': r['porcentagem'], 'validade': validade or None}
 
 
 # ----- cupons criados pelo dono (Gestão)
@@ -1038,6 +1043,7 @@ class Servidor(BaseHTTPRequestHandler):
                     continue
                 req = Pedido()
                 req.headers = self.headers
+                req.query = dict(urllib.parse.parse_qsl(self.path.partition('?')[2]))
                 req.ip = (self.headers.get('X-Forwarded-For') or self.client_address[0]).split(',')[0].strip()
                 tam = int(self.headers.get('Content-Length') or 0)
                 if tam > MAX_CORPO:
