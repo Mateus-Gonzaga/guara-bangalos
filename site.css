@@ -1365,3 +1365,10 @@ input, select, textarea, .rs-datas, .rh-datas-g { border-radius:var(--raio-btn);
 .aviso.completar { margin:0 0 16px; }
 .cupom-aplicado.invalido { border-color:#B5462A; background:#FBEDE7; color:#7a2e1c; }
 .cupom-aplicado.invalido i { color:#B5462A; }
+
+/* total com cupom: antigo riscado + novo em destaque */
+.preco-cupom { display:inline-flex; flex-direction:column; align-items:flex-end; line-height:1.15; }
+.preco-cupom s { font-size:14px; color:var(--suave); text-decoration-thickness:1.5px; }
+.preco-cupom .com-desconto { color:#2E7D4F; }
+.rs-total .preco-cupom .com-desconto { font-family:var(--serif); font-weight:700; font-size:30px; }
+.total .preco-cupom .com-desconto { font-size:20px; }

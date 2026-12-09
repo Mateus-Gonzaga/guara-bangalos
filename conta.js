@@ -152,7 +152,7 @@ function reservaHTML() {
       <div class="rs-hosp">${stepper('ad', 'Adultos', '')}${stepper('cr', 'Crianças', '1 a 12 anos')}${stepper('bb', 'Bebês', 'até 12 meses, não pagam')}</div>
       <details class="rs-conta"><summary><span>${o.ns.length} noites${o.extras ? `, ${o.extras} pessoa(s) extra` : ''}</span><span>ver detalhes</span></summary><ul>${o.linhas.map(l => `<li><span>${dBR(l.d).slice(0, 5)} · ${l.tipo}</span><span>${fmt(l.v + l.extra)}</span></li>`).join('')}</ul></details>
       ${caixaCupom(o)}
-      <div class="rs-total"><span>Total</span><b>${fmt(o.total)}</b></div>
+      <div class="rs-total"><span>Total</span>${precoTotal(o)}</div>
       <p class="rs-sinal">${fmt(o.sinal)} na reserva e ${fmt(o.total - o.sinal)} no check-in.</p>
       <a class="btn btn-block rs-ir" href="${link}">Continuar reserva</a>`;
   } else {
@@ -255,7 +255,7 @@ P.reservar = q => {
       <div class="kv"><span>Hóspedes</span><b>${q.adultos} adulto(s), ${q.criancas} criança(s), ${q.bebe || 0} bebê(s)</b></div>
       <ul class="diarias">${o.linhas.map(l => `<li><span>${dBR(l.d)} · ${l.tipo}</span><span>${fmt(l.v + l.extra)}</span></li>`).join('')}</ul>
       ${caixaCupom(o)}
-      <div class="total"><span>Valor Total:</span><b>${fmt(o.total)}</b></div>
+      <div class="total"><span>Valor Total:</span>${precoTotal(o)}</div>
       <div id="pagamento"><h4><i class="fa fa-qrcode"></i> Pagamento</h4>
         <p>Pagamento de <b>50% (${fmt(o.sinal)})</b> na data da reserva e <b>50% (${fmt(o.total - o.sinal)})</b> no check-in, via PIX, TED ou transferência bancária.</p>
         <p class="peq">Os dados para pagamento aparecem após confirmar a reserva.</p></div>
@@ -738,8 +738,12 @@ const cupomForaDaData = () => cupomAplicado?.validade && entradaNaTela() && entr
 const comCupom = o => {
   if (!cupomAplicado || cupomForaDaData()) return { ...o, desconto: 0 };
   const desconto = Math.round(o.total * cupomAplicado.porcentagem) / 100, total = Math.round((o.total - desconto) * 100) / 100;
-  return { ...o, desconto, total, sinal: Math.round(total * (+CMS.precos.sinal || 50)) / 100 };
+  return { ...o, original: o.total, desconto, total, sinal: Math.round(total * (+CMS.precos.sinal || 50)) / 100 };
 };
+// total com cupom: preço antigo pequeno e riscado, preço com desconto em destaque
+const precoTotal = o => o.desconto > 0
+  ? `<span class="preco-cupom"><s aria-label="Preço sem desconto">${fmt(o.original)}</s><b class="com-desconto">${fmt(o.total)}</b></span>`
+  : `<b>${fmt(o.total)}</b>`;
 const caixaCupom = o => cupomAplicado && cupomForaDaData()
   ? `<div class="cupom-aplicado invalido"><span><i class="fa fa-exclamation-circle" aria-hidden="true"></i> Cupom inválido para essa data: o <b>${esc(cupomAplicado.codigo)}</b> vale para entradas até ${dBR(cupomAplicado.validade)}.</span><button type="button" class="link-acao" onclick="tirarCupom()">remover</button></div>`
   : cupomAplicado
