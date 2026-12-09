@@ -1372,3 +1372,14 @@ input, select, textarea, .rs-datas, .rh-datas-g { border-radius:var(--raio-btn);
 .preco-cupom .com-desconto { color:#2E7D4F; }
 .rs-total .preco-cupom .com-desconto { font-family:var(--serif); font-weight:700; font-size:30px; }
 .total .preco-cupom .com-desconto { font-size:20px; }
+
+/* Números (preços, totais, datas, contadores): fonte sem serifa com algarismos alinhados e de largura igual */
+.preco-card b, .un-preco b, .rs-total b, .total b, .preco-cupom .com-desconto, .rs-total .preco-cupom .com-desconto,
+.pn-hoje b, .pn-num b, .pn-cheg time b, .rs-datas b, .rh-total, .rh-datas-g b, .cal-dias b, .kv b, .diarias span {
+  font-family:var(--sans); font-variant-numeric:lining-nums tabular-nums; letter-spacing:-.01em;
+}
+.preco-card b, .un-preco b, .rs-total b, .pn-hoje b, .pn-num b, .pn-cheg time b, .rs-total .preco-cupom .com-desconto { font-weight:700; }
+.rs-total b, .rs-total .preco-cupom .com-desconto { font-size:28px; }
+.preco-card b { font-size:28px; }
+.pn-hoje b { font-size:32px; }
+.cal-mes h3 span { font-family:var(--sans); font-variant-numeric:lining-nums; font-weight:600; }
