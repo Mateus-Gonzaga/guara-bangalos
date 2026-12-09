@@ -47,8 +47,16 @@ function diaria(data, u) {
   if ((P$.diasFds || []).map(Number).includes(dow)) { v = +P$.fds; tipo = 'Fim de semana'; }
   if ((CMS.feriadosFixos || []).includes(md) || (CMS.feriados || []).some(([a, b]) => data >= a && data <= b)) { v = +P$.feriado; tipo = 'Feriado'; }
   if (md === '12-30' || md === '12-31') { v = +P$.reveillon; tipo = 'Réveillon'; }
-  return { v: Math.round(v * (u ? +u.ajuste || 100 : 100) / 100), tipo };
+  // baixa temporada: só para noites de semana e de fim de semana (feriado e réveillon seguem o preço da alta)
+  let cheio = 0;
+  const vb = tipo === 'Semana' ? +P$.baixaSemana : tipo === 'Fim de semana' ? +P$.baixaFds : 0;
+  if (vb > 0 && vb < v && emBaixa(data)) { cheio = v; v = vb; tipo += ' · baixa'; }
+  const aj = x => Math.round(x * (u ? +u.ajuste || 100 : 100) / 100);
+  return { v: aj(v), tipo, cheio: cheio ? aj(cheio) : 0 };
 }
+const emBaixa = data => (CMS.baixas || []).some(([a, b]) => a && b && data >= a && data <= b);
+// há baixa temporada agora ou mais à frente?
+const temBaixa = () => (+CMS.precos.baixaSemana > 0 || +CMS.precos.baixaFds > 0) && (CMS.baixas || []).some(([a, b]) => b && b >= hoje());
 function noites(ent, sai) {
   const r = [];
   for (let d = new Date(ent + 'T12:00'); d < new Date(sai + 'T12:00'); d.setDate(d.getDate() + 1)) r.push(d.toISOString().slice(0, 10));
@@ -60,7 +68,8 @@ function orcamento(u, ent, sai, adultos, criancas) {
   const extras = Math.max(0, +adultos + +criancas - base);
   const linhas = ns.map(d => { const x = diaria(d, u); return { d, ...x, extra: extras * +CMS.precos.extra }; });
   const total = linhas.reduce((s, l) => s + l.v + l.extra, 0);
-  return { ns, linhas, extras, total, sinal: Math.round(total * (+CMS.precos.sinal || 50)) / 100 };
+  const totalCheio = linhas.reduce((s, l) => s + (l.cheio || l.v) + l.extra, 0); // mesmo período pelo preço da alta
+  return { ns, linhas, extras, total, totalCheio, sinal: Math.round(total * (+CMS.precos.sinal || 50)) / 100 };
 }
 function ocupado(uid, ent, sai, ignorar) {
   return db.get('reservas').some(r => r.status !== 'cancelada' && r.unidade === uid && r.id !== ignorar && r.entrada < sai && r.saida > ent);
@@ -159,7 +168,11 @@ const artigo = (t, _acessos, _rating, corpo, sub = '') => banda(t, t, sub) + `<s
 P.sobre = () => artigo('Sobre a pousada', 0, null, paragrafos(CMS.paginas.sobre) + `<p>Conheça nossa localização no mapa:</p>${mapa()}`);
 
 // lista de unidades: card horizontal (foto à esquerda, texto + "Veja mais")
-const aPartirDe = u => Math.min(...[+CMS.precos.semana, +CMS.precos.fds].map(v => Math.round(v * (+u.ajuste || 100) / 100)));
+const ajuste = (u, v) => Math.round(v * (+u.ajuste || 100) / 100);
+const aPartirDeAlta = u => Math.min(...[+CMS.precos.semana, +CMS.precos.fds].map(v => ajuste(u, v)));
+const aPartirDe = u => Math.min(aPartirDeAlta(u), ...(temBaixa() ? [+CMS.precos.baixaSemana, +CMS.precos.baixaFds].filter(v => v > 0).map(v => ajuste(u, v)) : []));
+// preço com o da alta riscado ao lado, quando a baixa deixa mais barato
+const precoDe = (baixo, alto) => alto > baixo ? `<s class="preco-alta">${fmt(alto)}</s> <b>${fmt(baixo)}</b>` : `<b>${fmt(baixo)}</b>`;
 const ICONES = { wifi: 'fa-wifi', piscina: 'fa-swimmer', estacionamento: 'fa-parking', 'ar-condicionado': 'fa-snowflake', acessibilidade: 'fa-wheelchair', cozinha: 'fa-utensils', ofurô: 'fa-hot-tub' };
 const icone = a => { const k = Object.keys(ICONES).find(k => a.toLowerCase().includes(k)); return `<i class="fa ${k ? ICONES[k] : 'fa-check'}" aria-hidden="true"></i>`; };
 const frases = u => u.resto.filter(l => /\.$/.test(l) && l.length > 40 && !/^(Check-|Trabalhamos|Pagamento|Café da manhã)/.test(l));
@@ -171,7 +184,7 @@ P.acomodacoes = () => banda('Acomodações', 'Acomodações', `${UN.length} unid
       <p class="un-meta">${esc(u.categoria)}, até ${u.capacidade} pessoas</p>
       <p class="un-desc">${esc((frases(u)[0] || u.resto.find(l => /\.$/.test(l)) || '').slice(0, 170))}</p>
       <ul class="chips">${u.amen.slice(0, 4).map(a => `<li>${icone(a)} ${esc(a)}</li>`).join('')}</ul>
-      <div class="un-rodape"><p class="un-preco">a partir de <b>${fmt(aPartirDe(u))}</b> por noite</p>
+      <div class="un-rodape"><p class="un-preco">a partir de ${precoDe(aPartirDe(u), aPartirDeAlta(u))} por noite</p>
         <a class="btn btn-claro" href="#/unidade/${u.id}">Ver detalhes</a><a class="btn" href="#/reservas?unidade=${u.id}">Reservar</a></div>
     </div></article>`).join('')}
 </div></section>`;
@@ -194,7 +207,7 @@ P.unidade = id => {
         ${secoes.length ? `<div class="secoes-un">${secoes.map(x => `<section><h3>${esc(x.t)}</h3><ul>${x.itens.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>`).join('')}</div>` : ''}
       </div>
       <aside class="caixa-reserva">
-        <p class="un-preco">a partir de <b>${fmt(aPartirDe(u))}</b> por noite</p>
+        <p class="un-preco">a partir de ${precoDe(aPartirDe(u), aPartirDeAlta(u))} por noite</p>
         <p class="peq">${esc(u.categoria)}, até ${u.capacidade} pessoas. Diária para ${u.inclusos} pessoas; adicional de ${fmt(+CMS.precos.extra)} por pessoa extra.</p>
         <a class="btn btn-block" href="#/reservas?unidade=${u.id}">Ver datas e reservar</a>
         <p class="peq">Mínimo de ${CMS.precos.minNoites} noites. ${CMS.precos.sinal}% na reserva, o restante no check-in.</p>
@@ -234,6 +247,8 @@ P.tarifario = () => {
   const p = CMS.precos, card = (rot, v, obs) => `<div class="preco-card"><span>${rot}</span><b>${fmt(+v)}</b><small>${obs}</small></div>`;
   return artigo('Tarifário', 0, null, `<div class="precos-grade">
     ${card('Durante a semana', p.semana, 'por noite, casal')}${card('Fim de semana', p.fds, 'por noite, casal')}${card('Feriados', p.feriado, 'por noite, casal')}${card('Réveillon', p.reveillon, '30 e 31 de dezembro')}</div>
+    ${temBaixa() ? `<h3 class="tarifa-baixa">Baixa temporada</h3><p class="peq">${(CMS.baixas || []).filter(([x, y]) => y >= hoje()).map(([x, y, nome]) => `${nome ? esc(nome) + ': ' : ''}${dBR(x)} a ${dBR(y)}`).join(' · ')}</p>
+    <div class="precos-grade">${+p.baixaSemana > 0 ? `<div class="preco-card"><span>Semana (baixa)</span>${precoDe(+p.baixaSemana, +p.semana)}<small>por noite, casal</small></div>` : ''}${+p.baixaFds > 0 ? `<div class="preco-card"><span>Fim de semana (baixa)</span>${precoDe(+p.baixaFds, +p.fds)}<small>por noite, casal</small></div>` : ''}</div>` : ''}
     <ul class="regras"><li>Pessoa extra (criança ou adulto): <b>${fmt(+p.extra)}</b> por noite. Bebês não pagam.</li><li>Mínimo de <b>${p.minNoites} noites</b>. Em feriados prolongados, só o período inteiro.</li><li>Pagamento: <b>${p.sinal}%</b> na reserva e o restante no check-in, por PIX ou transferência.</li></ul>
     ${paragrafos(CMS.paginas.tarifario)}<p><a href="#/politica">Ver a política de cancelamento</a></p>`, 'Valores para um casal. Algumas unidades têm preço diferente.');
 };

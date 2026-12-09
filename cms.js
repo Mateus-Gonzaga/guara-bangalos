@@ -68,7 +68,8 @@ const CMS_PADRAO = () => ({
       { titulo: 'Guará Bangalôs', sub: 'Zona rural de Alto Paraíso de Goiás' },
     ],
   },
-  precos: { semana: 550, fds: 680, feriado: 750, reveillon: 900, extra: 80, minNoites: 2, sinal: 50, diasFds: [5, 6, 0] },
+  precos: { semana: 550, fds: 680, feriado: 750, reveillon: 900, extra: 80, minNoites: 2, sinal: 50, diasFds: [5, 6, 0], baixaSemana: 0, baixaFds: 0 },
+  baixas: [],
   feriadosFixos: ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-24', '12-25'],
   feriados: [
     ['2026-11-20', '2026-11-21', 'Consciência Negra'], ['2026-12-24', '2026-12-26', 'Natal'],

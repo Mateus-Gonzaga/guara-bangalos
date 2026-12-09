@@ -1383,3 +1383,10 @@ input, select, textarea, .rs-datas, .rh-datas-g { border-radius:var(--raio-btn);
 .preco-card b { font-size:28px; }
 .pn-hoje b { font-size:32px; }
 .cal-mes h3 span { font-family:var(--sans); font-variant-numeric:lining-nums; font-weight:600; }
+
+/* baixa temporada: preço da alta riscado */
+.preco-alta { color:var(--suave); font-size:.8em; font-weight:400; text-decoration-thickness:1.5px; }
+.un-preco .preco-alta { font-size:15px; }
+.preco-card .preco-alta { display:block; font-size:15px; }
+.cal-dias button small s { display:block; font-size:9px; line-height:1; opacity:.75; }
+.tarifa-baixa { margin:28px 0 4px; }

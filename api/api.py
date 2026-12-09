@@ -282,10 +282,13 @@ def orcamento(cms, un, ent, sai, adultos, criancas):
     total = 0
     for d in noites:
         iso, md, dow = str(d), str(d)[5:], (d.weekday() + 1) % 7
-        v = float(p['semana'])
-        if dow in [int(x) for x in p.get('diasFds') or []]: v = float(p['fds'])
-        if md in (cms.get('feriadosFixos') or []) or any(f[0] <= iso <= f[1] for f in cms.get('feriados') or []): v = float(p['feriado'])
-        if md in ('12-30', '12-31'): v = float(p['reveillon'])
+        v, tipo = float(p['semana']), 'semana'
+        if dow in [int(x) for x in p.get('diasFds') or []]: v, tipo = float(p['fds']), 'fds'
+        if md in (cms.get('feriadosFixos') or []) or any(f[0] <= iso <= f[1] for f in cms.get('feriados') or []): v, tipo = float(p['feriado']), 'feriado'
+        if md in ('12-30', '12-31'): v, tipo = float(p['reveillon']), 'reveillon'
+        vb = float(p.get('baixaSemana') or 0) if tipo == 'semana' else float(p.get('baixaFds') or 0) if tipo == 'fds' else 0
+        if 0 < vb < v and any(b[0] and b[1] and b[0] <= iso <= b[1] for b in cms.get('baixas') or []):
+            v = vb
         total += round(v * float(u.get('ajuste') or 100) / 100) + extras * float(p['extra'])
     return u, total, round(total * float(p.get('sinal') or 50)) / 100
 

@@ -76,7 +76,9 @@ const EXTRA = {
     CMS.precos.diasFds = [...f.querySelectorAll('[name=fds]:checked')].map(c => +c.value);
     CMS.feriadosFixos = f.querySelector('[name=fixos]').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean)
       .map(x => { const m = x.match(/^(\d{1,2})\/(\d{1,2})$/); return m ? `${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null; }).filter(Boolean);
-    CMS.feriados = [...f.querySelectorAll('.ed-feriado:not(.cab)')].map(l => [l.querySelector('[name=ini]').value, l.querySelector('[name=fim]').value, l.querySelector('[name=nome]').value.trim()])
+    CMS.baixas = [...f.querySelectorAll('.ed-baixas .ed-feriado:not(.cab)')].map(l => [l.querySelector('[name=ini]').value, l.querySelector('[name=fim]').value, l.querySelector('[name=nome]').value.trim()])
+      .filter(([a, b]) => a && b && b >= a);
+    CMS.feriados = [...f.querySelectorAll('.ed-feriados:not(.ed-baixas) .ed-feriado:not(.cab)')].map(l => [l.querySelector('[name=ini]').value, l.querySelector('[name=fim]').value, l.querySelector('[name=nome]').value.trim()])
       .filter(([a, b]) => a && b && b >= a);
   },
 };
@@ -124,10 +126,16 @@ window.excluirUnidade = async i => {
 const DIAS_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const linhaFeriado = (f = ['', '', '']) => `<div class="ed-feriado"><input type="date" name="ini" value="${atr(f[0])}" aria-label="Primeira noite"><input type="date" name="fim" value="${atr(f[1])}" aria-label="Última noite"><input name="nome" value="${atr(f[2])}" placeholder="Nome do feriado" aria-label="Nome"><button type="button" onclick="this.parentNode.remove();marcarAlterado(document.querySelector('.ed-form'))" aria-label="Remover"><i class="fa fa-times"></i></button></div>`;
 window.addFeriado = b => { b.insertAdjacentHTML('beforebegin', linhaFeriado()); marcarAlterado(b); };
+const linhaBaixa = (f = ['', '', '']) => linhaFeriado(f).replace('placeholder="Nome do feriado"', 'placeholder="Ex.: Baixa de verão"');
+window.addBaixa = b => { b.insertAdjacentHTML('beforebegin', linhaBaixa()); marcarAlterado(b); };
 ED.precos = () => formulario('precos',
   bloco('Diárias para um casal', `<div class="ed-4">${campo('precos.semana', 'Durante a semana (R$)', '', 'number')}${campo('precos.fds', 'Fim de semana (R$)', '', 'number')}${campo('precos.feriado', 'Feriados (R$)', '', 'number')}${campo('precos.reveillon', 'Réveillon 30 e 31/12 (R$)', '', 'number')}</div>
     <div class="ed-campo"><span>Dias cobrados como fim de semana</span><div class="ed-dias">${DIAS_SEM.map((d, i) => `<label><input type="checkbox" name="fds" value="${i}" ${CMS.precos.diasFds.map(Number).includes(i) ? 'checked' : ''}> ${d}</label>`).join('')}</div><small>Marque as noites que usam o preço de fim de semana.</small></div>`,
     'O preço de cada unidade é ajustado pela porcentagem definida em Chalés (ex.: Casa Guará = 200%).') +
+  bloco('Baixa temporada', `<p class="peq">Os preços acima são os da <b>alta</b>. Nos períodos de baixa, as noites de semana e de fim de semana usam os preços abaixo, e o site mostra o preço da alta riscado ao lado. Feriados e réveillon continuam com o preço deles.</p>
+    <div class="ed-2">${campo('precos.baixaSemana', 'Semana na baixa (R$)', 'Deixe 0 para não usar.', 'number')}${campo('precos.baixaFds', 'Fim de semana na baixa (R$)', 'Deixe 0 para não usar.', 'number')}</div>
+    <div class="ed-campo"><span>Períodos de baixa temporada</span><div class="ed-feriados ed-baixas"><div class="ed-feriado cab"><span>Primeira noite</span><span>Última noite</span><span>Nome</span><span></span></div>${(CMS.baixas || []).map(linhaBaixa).join('')}<button type="button" class="btn btn-sm btn-claro" onclick="addBaixa(this)"><i class="fa fa-plus"></i> Adicionar período</button></div></div>`,
+    'Calendário de reservas, resumo, confirmação, Acomodações e Tarifário.') +
   bloco('Regras', `<div class="ed-3">${campo('precos.extra', 'Adicional por pessoa extra (R$/noite)', 'Crianças e adultos acima das pessoas incluídas.', 'number')}${campo('precos.minNoites', 'Mínimo de noites', '', 'number')}${campo('precos.sinal', 'Sinal na reserva (%)', 'O restante é pago no check-in.', 'number')}</div>`) +
   bloco('Feriados', `<label class="ed-campo"><span>Feriados de um dia (preço de feriado)</span><textarea name="fixos" rows="3">${atr(CMS.feriadosFixos.map(md => md.split('-').reverse().join('/')).join(', '))}</textarea><small>Formato dia/mês, separados por vírgula. Ex.: 25/12, 01/01</small></label>
     <div class="ed-campo"><span>Feriados prolongados (só aceitam reserva do período inteiro)</span><div class="ed-feriados"><div class="ed-feriado cab"><span>Primeira noite</span><span>Última noite</span><span>Nome</span><span></span></div>${CMS.feriados.map(linhaFeriado).join('')}<button type="button" class="btn btn-sm btn-claro" onclick="addFeriado(this)"><i class="fa fa-plus"></i> Adicionar feriado</button></div></div>`), 'precos', '#/reservas');
