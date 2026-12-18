@@ -672,7 +672,7 @@ const pctTxt = p => String(+p).replace('.', ',');
 const cupomLigado = () => CMS.cupom && CMS.cupom.ativo === 'sim' && +CMS.cupom.porcentagem > 0;
 const ROTAS_SEM_CUPOM = /^#\/(gestao|login|cadastro|reservar|confirmacao|minhas-reservas|meus-dados|admin)/;
 function podeMostrarCupom() {
-  if (!cupomLigado() || sessao() || ROTAS_SEM_CUPOM.test(location.hash) || document.querySelector('.cupom-modal')) return false;
+  if (!cupomLigado() || emManutencao() || sessao() || ROTAS_SEM_CUPOM.test(location.hash) || document.querySelector('.cupom-modal')) return false;
   const v = JSON.parse(localStorage.getItem('tg_cupom') || '{}');
   return !v.enviado && !(v.fechado && Date.now() - v.fechado < 30 * 864e5);
 }

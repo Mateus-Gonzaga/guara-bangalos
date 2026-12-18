@@ -362,13 +362,30 @@ P['404'] = () => banda('Página não encontrada') + `<section class="centro"><a 
 
 // ---------- roteador ----------
 // render(): troca de página volta ao topo; render({ manter: true }) redesenha no mesmo lugar
+// site "em construção" (ligado na Gestão): visitantes só veem o aviso; login e Gestão continuam abertos
+const emManutencao = () => CMS.manutencao?.ativo === 'sim' && !(typeof ehAdmin === 'function' && ehAdmin());
+const ROTAS_ABERTAS = ['login', 'admin', 'gestao'];
+function telaManutencao() {
+  const M = CMS.manutencao, C = CMS.contato;
+  return `<section class="manut"><div class="manut-fundo" style="background-image:url('${urlMidia(CMS.home.heroFoto)}')" aria-hidden="true"></div>
+    <div class="manut-caixa"><img class="manut-logo" src="${urlMidia(CMS.marca.logo)}" alt="${esc(CMS.marca.nome)}">
+      <span class="manut-selo">Em construção</span><h1>${esc(M.titulo || CMS.marca.nome)}</h1>${paragrafos(M.texto)}
+      ${C.instagram ? `<a class="btn manut-btn" href="https://instagram.com/${esc(C.instagram)}" target="_blank" rel="noopener"><i class="fab fa-instagram" aria-hidden="true"></i> @${esc(C.instagram)}</a>` : ''}
+      <a class="manut-entrar" href="#/login">Área da pousada</a></div></section>`;
+}
 function render(opcoes = {}) {
   const yAntes = window.scrollY;
   const [path, qs] = location.hash.replace(/^#\/?/, '').split('?');
   const [rota, arg] = path.split('/');
   const q = Object.fromEntries(new URLSearchParams(qs || ''));
   const fn = P[rota] || P['404'];
-  if (rota === 'unidade' || rota === 'confirmacao') app.innerHTML = fn(arg);
+  const fechado = emManutencao() && !ROTAS_ABERTAS.includes(rota);
+  document.body.classList.toggle('modo-manutencao', fechado);
+  let robots = document.querySelector('meta[name=robots]');
+  if (fechado && !robots) { robots = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }); document.head.appendChild(robots); }
+  else if (!fechado && robots) robots.remove();
+  if (fechado) app.innerHTML = telaManutencao();
+  else if (rota === 'unidade' || rota === 'confirmacao') app.innerHTML = fn(arg);
   else app.innerHTML = fn(q);
   document.querySelectorAll('#menu a, .oc-menu a').forEach(a => a.classList.toggle('ativo', a.getAttribute('href') === '#/' + rota));
   atualizarMenu();

@@ -4,7 +4,7 @@
 ABAS.splice(1, 0, ['site', 'fa-pen-nib', 'Editar site']);
 
 const SECOES = [
-  ['inicio', 'Página inicial'], ['chales', 'Chalés'], ['precos', 'Preços e regras'],
+  ['manutencao', 'Site no ar'], ['inicio', 'Página inicial'], ['chales', 'Chalés'], ['precos', 'Preços e regras'],
   ['fotos', 'Galeria de fotos'], ['paginas', 'Textos das páginas'], ['contato', 'Contato, mapa e PIX'], ['marca', 'Logos e rodapé'], ['cupom', 'Cupom de desconto'], ['backup', 'Backup'],
 ];
 const pegar = k => k.split('.').reduce((o, p) => (o == null ? o : o[p]), CMS);
@@ -204,6 +204,14 @@ window.baixarEmailsCupom = () => {
   a.download = `emails-cupom-${hoje()}.csv`; a.click();
 };
 
+ED.manutencao = () => formulario('manutencao',
+  bloco('Situação do site', `<label class="ed-campo"><span>O que os visitantes veem</span><select data-k="manutencao.ativo">
+      <option value="nao" ${CMS.manutencao.ativo !== 'sim' ? 'selected' : ''}>Site no ar: reservas abertas</option>
+      <option value="sim" ${CMS.manutencao.ativo === 'sim' ? 'selected' : ''}>Em construção: site fechado e reservas suspensas</option></select>
+      <small>Em construção, os visitantes só veem o aviso abaixo e o servidor recusa reservas, cadastros, mensagens e cupons. A Gestão continua funcionando.</small></label>
+    ${campo('manutencao.titulo', 'Título do aviso')}${texto('manutencao.texto', 'Texto do aviso', 'O botão do Instagram usa o perfil de "Contato, mapa e PIX".', 3)}`,
+    'Página que aparece no lugar do site para quem não está logado na Gestão.'), '', '#/');
+
 ED.marca = () => formulario('marca',
   bloco('Logos', `<div class="ed-2">${foto('marca.logo', 'Logo principal (redonda)')}${foto('marca.logoDestaque', 'Logo de destaque')}</div><p class="peq">A logo principal aparece no cabeçalho, no menu da Gestão e, em transparência, sobre a foto do topo. A de destaque aparece na tela de login. Use imagens quadradas.</p>`, 'Cabeçalho de todas as páginas, tela de login e topo da página inicial.') +
   bloco('Rodapé', campo('rodape.pagamento', 'Frase sobre formas de pagamento'), 'Coluna "Formas de pagamento" no rodapé de todas as páginas.') +
@@ -264,6 +272,7 @@ marcarAlterado = el => { _marcar(el); clearTimeout(tPrevia); tPrevia = setTimeou
 
 // ---------- aba na Gestão ----------
 const INTRO = {
+  manutencao: 'Liga ou desliga a página "Em construção" para os visitantes. Você continua entrando na Gestão normalmente.',
   cupom: 'Crie cupons seus em "Gerar cupom", no fim da página. Acima fica o pop-up que oferece um cupom de desconto em troca do e-mail do visitante. O código chega por e-mail e vale uma vez, na reserva.',
   inicio: 'Textos e fotos da página inicial: topo, chalés, destaques e piscina.',
   chales: 'Cada unidade que aparece em Acomodações e Reservas: nome, capacidade, preço, descrição e fotos.',

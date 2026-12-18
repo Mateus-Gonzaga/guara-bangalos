@@ -26,7 +26,7 @@ P.gestao = q => {
     </aside>
     <main class="adm-main">
       <header class="adm-top"><button class="adm-menu" onclick="document.body.classList.toggle('adm-aberto')" aria-label="Menu"><i class="fa fa-bars"></i></button>
-        <h1>${titulo}</h1><span class="adm-user"><i class="far fa-user-circle"></i> Administração</span></header>
+        <h1>${titulo}</h1>${CMS.manutencao?.ativo === 'sim' ? '<a class="adm-manut" href="#/gestao?aba=site&sec=manutencao"><i class="fa fa-hard-hat"></i> Site em construção para visitantes</a>' : ''}<span class="adm-user"><i class="far fa-user-circle"></i> Administração</span></header>
       <div class="adm-conteudo">${ADM[aba](q, rs)}</div>
     </main></div>`;
 };

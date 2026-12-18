@@ -1390,3 +1390,21 @@ input, select, textarea, .rs-datas, .rh-datas-g { border-radius:var(--raio-btn);
 .preco-card .preco-alta { display:block; font-size:15px; }
 .cal-dias button small s { display:block; font-size:9px; line-height:1; opacity:.75; }
 .tarifa-baixa { margin:28px 0 4px; }
+
+/* site em construção (ligado na Gestão) */
+body.modo-manutencao #sp-top-bar, body.modo-manutencao #sp-header, body.modo-manutencao #sp-bottom, body.modo-manutencao #sp-footer,
+body.modo-manutencao #go-top, body.modo-manutencao #offcanvas, body.modo-manutencao #veu, body.modo-manutencao #localizacao { display:none !important; }
+body.modo-manutencao #pagina { padding-top:0 !important; transform:none !important; }
+.manut { position:relative; min-height:100vh; min-height:100svh; display:flex; align-items:center; justify-content:center; padding:24px; color:#fff; background:#2A2118; }
+.manut-fundo { position:fixed; inset:0; z-index:0; background:#2A2118 center 40% / cover no-repeat; }
+.manut-fundo::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(31,24,19,.55), rgba(31,24,19,.85)); }
+.manut-caixa { position:relative; z-index:1; max-width:560px; text-align:center; }
+.manut-logo { display:block; margin:0 auto; width:96px; height:96px; border-radius:50%; background:#fff; box-shadow:0 8px 24px rgba(0,0,0,.4); }
+.manut-selo { display:inline-block; margin:20px 0 6px; padding:4px 12px; border:1px solid rgba(255,255,255,.5); border-radius:999px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; }
+.manut h1 { color:#fff; font:700 40px/1.15 var(--serif); margin:6px 0 12px; }
+.manut p { font-size:17px; color:rgba(255,255,255,.9); margin:0 0 18px; }
+.manut-btn { display:inline-flex; align-items:center; gap:10px; min-height:48px; }
+.manut-entrar { display:block; margin-top:22px; font-size:13px; color:rgba(255,255,255,.6); }
+.manut-entrar:hover { color:#fff; }
+@media (max-width:480px) { .manut h1 { font-size:30px; } .manut-btn { width:100%; justify-content:center; } }
+.adm-manut { margin-left:14px; padding:4px 10px; border-radius:999px; background:#FBEDE7; color:#7a2e1c; font-size:13px; font-weight:600; text-decoration:none; white-space:nowrap; }

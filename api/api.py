@@ -370,6 +370,7 @@ def midia_ler(req, nome):
 # ----- contas de hóspedes
 @rota('POST', '/api/cadastro')
 def cadastro(req):
+    barrar_se_fechado(req)
     d = req.json
     if limite('cad:' + req.ip, 10, 3600):
         raise Erro('Muitos cadastros seguidos. Tente mais tarde.', 429)
@@ -409,6 +410,7 @@ def login(req):
                 auditar(req, 'login da Gestão', quem='admin')
                 return {'token': nova_sessao(c, 'admin', None, d.get('lembrar')), 'tipo': 'admin'}
         else:
+            barrar_se_fechado(req)
             dig = so_dig(usuario)
             h = c.execute('SELECT * FROM hospedes WHERE email=? OR (cpf=? AND length(?)=11)', (usuario, dig, dig)).fetchone()
             if h and confere_senha(senha, h['senha']):
@@ -450,6 +452,8 @@ def login_google(req):
         if email.lower() == ADMIN_USUARIO:
             auditar(req, 'login da Gestão (Google)', quem='admin')
             return {'token': nova_sessao(c, 'admin', None, lembrar), 'tipo': 'admin'}
+        if site_fechado():
+            raise Erro('O site está em construção. Fale com a gente pelo Instagram.', 503)
         h = c.execute('SELECT * FROM hospedes WHERE google_sub=?', (sub,)).fetchone() or \
             c.execute('SELECT * FROM hospedes WHERE email=?', (email,)).fetchone()
         novo = not h
@@ -583,6 +587,7 @@ def eu_senha(req):
 # ----- reservas
 @rota('POST', '/api/reservas', 'hospede')
 def reservar(req):
+    barrar_se_fechado(req)
     d = req.json
     ent, sai = data_iso(d.get('entrada')), data_iso(d.get('saida'))
     if not ent or not sai or sai <= ent: raise Erro('Datas inválidas.')
@@ -716,6 +721,16 @@ def cancelar_codigo(req):
 
 
 # ----- cupom de desconto (pop-up do site)
+def site_fechado():
+    with conexao() as c:
+        return str(((cms_atual(c) or {}).get('manutencao') or {}).get('ativo', '')).lower() == 'sim'
+
+
+def barrar_se_fechado(req):
+    if req.tipo != 'admin' and site_fechado():
+        raise Erro('O site está em construção. Fale com a gente pelo Instagram.', 503)
+
+
 def cupom_config(c):
     cfg = (cms_atual(c) or {}).get('cupom') or {}
     ativo = str(cfg.get('ativo', '')).lower() in ('sim', 'true', '1')
@@ -755,6 +770,7 @@ def cupom_valido(c, codigo, entrada=None):
 
 @rota('POST', '/api/cupom')
 def cupom_pedir(req):
+    barrar_se_fechado(req)
     email = str(req.json.get('email', '')).strip()
     if str(req.json.get('site', '')).strip():
         return {'ok': True}  # robô
@@ -849,6 +865,7 @@ def admin_cupom_mudar(req, codigo, acao):
 # ----- contato
 @rota('POST', '/api/contato')
 def contato(req):
+    barrar_se_fechado(req)
     d = {k: str(req.json.get(k, '')).strip()[:3000] for k in ('nome', 'email', 'telefone', 'assunto', 'datas', 'mensagem', 'site')}
     if d['site']:  # campo escondido: robôs preenchem
         return {'ok': True}
