@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <!-- até o site saber se está no ar ou em construção, nada aparece (evita piscar o conteúdo) -->
-<style>html.carregando, html.carregando body { background:#2A2118; } html.carregando #pagina, html.carregando #offcanvas { visibility:hidden; }</style>
+<link rel="preload" as="image" href="/img/guara/por-do-sol-1-ia.webp">
+<style>html.carregando, html.carregando body { background:#2A2118 linear-gradient(180deg, rgba(31,24,19,.55), rgba(31,24,19,.85)), url(/img/guara/por-do-sol-1-ia.webp) center 40% / cover no-repeat fixed; min-height:100%; }
+html.carregando #pagina, html.carregando #offcanvas, html.carregando #go-top, html.carregando #lightbox, html.carregando #veu { visibility:hidden; }</style>
 <script>setTimeout(function () { document.documentElement.classList.remove('carregando'); }, 6000);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guará Bangalôs · Ecolodge na Chapada dos Veadeiros</title>
