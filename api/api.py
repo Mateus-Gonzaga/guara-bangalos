@@ -47,6 +47,8 @@ EVO_CHAVE = os.environ.get('EVOLUTION_CHAVE', '')
 CMB_CHAVE = os.environ.get('CALLMEBOT_CHAVE', '')
 LEMBRETE_DIAS = int(os.environ.get('LEMBRETE_DIAS', '3'))
 MAX_CORPO = 8 * 1024 * 1024
+# mesma política que o Caddy envia em produção (aqui só para testar localmente)
+CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://accounts.google.com/gsi/style; font-src 'self' https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com https://maps.google.com https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 STATUS = {'aguardando': 'Aguardando pagamento', 'comprovante': 'Comprovante enviado', 'confirmada': 'Confirmada', 'cancelada': 'Cancelada'}
 
 DADOS.mkdir(parents=True, exist_ok=True)
@@ -126,6 +128,21 @@ def confere_senha(senha, guardado):
         return hmac.compare_digest(hash_senha(senha, sal, int(it)).split('$')[3], h)
     except (ValueError, AttributeError):
         return False
+
+
+def avisar_acesso_gestao(req, como):
+    """E-mail para a pousada quando a Gestão é acessada de um endereço (IP) que não entrou nos últimos 90 dias."""
+    limite_data = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
+    with conexao() as c:
+        conhecido = c.execute("SELECT 1 FROM auditoria WHERE acao LIKE 'login da Gestão%' AND resultado='ok' AND ip=? AND data>=?", (req.ip, limite_data)).fetchone()
+    if conhecido:
+        return
+    quando = (datetime.now(timezone.utc) - timedelta(hours=3)).strftime('%d/%m/%Y às %H:%M')
+    nav = esc(str(req.headers.get('User-Agent', 'desconhecido'))[:160])
+    enviar_email(EMAIL_POUSADA, '[Guará Bangalôs] Novo acesso à Gestão',
+                 f"<p>A Gestão do site foi acessada de um endereço novo.</p><ul><li><b>Quando:</b> {quando} (horário de Brasília)</li>"
+                 f"<li><b>Como:</b> {esc(como)}</li><li><b>Endereço (IP):</b> {esc(req.ip)}</li><li><b>Navegador:</b> {nav}</li></ul>"
+                 f"<p>Se foi você, pode ignorar este e-mail.</p><p><b>Se não foi você</b>, troque a senha da Gestão o quanto antes e veja a aba Segurança.</p>")
 
 
 def nova_sessao(c, tipo, hospede=None, lembrar=False):
@@ -407,6 +424,7 @@ def login(req):
     with conexao() as c:
         if usuario == ADMIN_USUARIO:
             if ADMIN_SENHA_HASH and confere_senha(senha, ADMIN_SENHA_HASH):
+                avisar_acesso_gestao(req, 'e-mail e senha')
                 auditar(req, 'login da Gestão', quem='admin')
                 return {'token': nova_sessao(c, 'admin', None, d.get('lembrar')), 'tipo': 'admin'}
         else:
@@ -450,6 +468,7 @@ def login_google(req):
     lembrar = bool(req.json.get('lembrar', True))
     with TRAVA, conexao() as c:
         if email.lower() == ADMIN_USUARIO:
+            avisar_acesso_gestao(req, 'Entrar com Google')
             auditar(req, 'login da Gestão (Google)', quem='admin')
             return {'token': nova_sessao(c, 'admin', None, lembrar), 'tipo': 'admin'}
         if site_fechado():
@@ -1039,6 +1058,8 @@ class Servidor(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(dados)))
         self.send_header('Cache-Control', cache)
         self.send_header('X-Content-Type-Options', 'nosniff')
+        if ESTATICO and (tipo or '').startswith('text/html'):
+            self.send_header('Content-Security-Policy', CSP)
         self.cors()
         self.end_headers()
         self.wfile.write(dados)
