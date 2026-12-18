@@ -480,7 +480,7 @@ function aplicarGlobais() {
       <button class="loc-sec" type="button" onclick="navigator.clipboard.writeText(CMS.local.enderecoCompleto);toast('Endereço copiado')"><i class="far fa-copy" aria-hidden="true"></i> Copiar endereço</button></div>`;
     const fr = $('#localizacao iframe'); if (fr && fr.getAttribute('src') !== mapaURL()) fr.src = mapaURL();
   }
-  document.title = (typeof ehRotaAdmin === 'function' && ehRotaAdmin() ? 'Gestão — ' : '') + CMS.marca.nome + (CMS.marca.slogan ? ' — ' + CMS.marca.slogan : '');
+  document.title = (typeof ehRotaAdmin === 'function' && ehRotaAdmin() ? 'Gestão · ' : '') + CMS.marca.nome + (CMS.marca.slogan ? ' ' + CMS.marca.slogan : '');
 }
 
 // fadeInUp ao entrar na tela (equivalente ao sppb-wow do original)
