@@ -98,7 +98,7 @@ ED.inicio = () => formulario('inicio',
   bloco('Seção dos chalés', `${campo('home.chalesTitulo', 'Título')}${texto('home.chalesTexto', 'Texto', 'Deixe uma linha em branco para separar parágrafos.')}${foto('home.chalesFoto', 'Foto')}`, 'Logo abaixo da busca de datas, na página inicial.') +
   bloco('Destaques', `<div class="ed-2">${campo('home.destaquesTitulo', 'Título')}${campo('home.destaquesTexto', 'Frase')}</div>
     <div class="ed-3">${CMS.home.destaques.map((_, i) => `<div class="ed-card">${campo(`home.destaques.${i}.titulo`, `Destaque ${i + 1}`)}${campo(`home.destaques.${i}.texto`, 'Texto')}${foto(`home.destaques.${i}.foto`, 'Foto')}</div>`).join('')}</div>`, 'Três quadros com foto, no fundo lilás da página inicial.') +
-  bloco('Seção da piscina', `${campo('home.piscinaTitulo', 'Título')}${texto('home.piscinaTexto', 'Texto')}${foto('home.piscinaFoto', 'Foto')}`, 'Faixa escura no fim da página inicial, antes do mapa.'), '', '#/');
+  bloco('Seção da piscina', `${campo('home.piscinaTitulo', 'Título')}${texto('home.piscinaTexto', 'Texto')}${foto('home.piscinaFoto', 'Foto')}`, 'Faixa escura no fim da página inicial, antes do mapa.'), '', '/');
 
 ED.chales = () => {
   const ativas = db.get('reservas').filter(r => r.status !== 'cancelada');
@@ -109,7 +109,7 @@ ED.chales = () => {
     ${lista(`unidades.${i}.resto`, 'Descrição completa', 'Uma linha por item. Linhas em MAIÚSCULAS viram títulos (ex.: QUARTO, COZINHA).', 10)}
     ${fotos(`unidades.${i}.fotos`, 'Fotos')}
     <button type="button" class="btn btn-sm btn-sec ed-excluir" onclick="excluirUnidade(${i})" ${ativas.some(r => r.unidade === +u.id) ? 'disabled title="Tem reservas ativas"' : ''}><i class="fa fa-trash"></i> Excluir esta unidade</button>
-  </details>`).join('') + `<button type="button" class="btn btn-claro ed-nova" onclick="novaUnidade()"><i class="fa fa-plus"></i> Adicionar unidade</button>`, '', '#/acomodacoes');
+  </details>`).join('') + `<button type="button" class="btn btn-claro ed-nova" onclick="novaUnidade()"><i class="fa fa-plus"></i> Adicionar unidade</button>`, '', '/acomodacoes');
 };
 window.novaUnidade = async () => {
   const id = Math.max(0, ...CMS.unidades.map(u => +u.id)) + 1;
@@ -138,19 +138,19 @@ ED.precos = () => formulario('precos',
     'Calendário de reservas, resumo, confirmação, Acomodações e Tarifário.') +
   bloco('Regras', `<div class="ed-3">${campo('precos.extra', 'Adicional por pessoa extra (R$/noite)', 'Crianças e adultos acima das pessoas incluídas.', 'number')}${campo('precos.minNoites', 'Mínimo de noites', '', 'number')}${campo('precos.sinal', 'Sinal na reserva (%)', 'O restante é pago no check-in.', 'number')}</div>`) +
   bloco('Feriados', `<label class="ed-campo"><span>Feriados de um dia (preço de feriado)</span><textarea name="fixos" rows="3">${atr(CMS.feriadosFixos.map(md => md.split('-').reverse().join('/')).join(', '))}</textarea><small>Formato dia/mês, separados por vírgula. Ex.: 25/12, 01/01</small></label>
-    <div class="ed-campo"><span>Feriados prolongados (só aceitam reserva do período inteiro)</span><div class="ed-feriados"><div class="ed-feriado cab"><span>Primeira noite</span><span>Última noite</span><span>Nome</span><span></span></div>${CMS.feriados.map(linhaFeriado).join('')}<button type="button" class="btn btn-sm btn-claro" onclick="addFeriado(this)"><i class="fa fa-plus"></i> Adicionar feriado</button></div></div>`), 'precos', '#/reservas');
+    <div class="ed-campo"><span>Feriados prolongados (só aceitam reserva do período inteiro)</span><div class="ed-feriados"><div class="ed-feriado cab"><span>Primeira noite</span><span>Última noite</span><span>Nome</span><span></span></div>${CMS.feriados.map(linhaFeriado).join('')}<button type="button" class="btn btn-sm btn-claro" onclick="addFeriado(this)"><i class="fa fa-plus"></i> Adicionar feriado</button></div></div>`), 'precos', '/reservas');
 
-ED.fotos = () => formulario('fotos', bloco('Galeria (página Fotos)', fotos('galeria', 'Fotos e vídeos'), 'Página Fotos. As 13 primeiras aparecem no mosaico; as demais em "Ver todas as fotos".'), '', '#/fotos');
+ED.fotos = () => formulario('fotos', bloco('Galeria (página Fotos)', fotos('galeria', 'Fotos e vídeos'), 'Página Fotos. As 13 primeiras aparecem no mosaico; as demais em "Ver todas as fotos".'), '', '/fotos');
 
 ED.paginas = () => formulario('paginas',
-  bloco('Textos das páginas', `${texto('paginas.sobre', 'Sobre a pousada', 'Deixe uma linha em branco entre parágrafos.', 10)}${texto('paginas.tarifario', 'Tarifário', 'Texto da página Tarifário. Os preços cobrados de verdade ficam em "Preços e regras".', 10)}${texto('paginas.politica', 'Política de cancelamento', '', 9)}${texto('paginas.contato', 'Página de contato', '', 3)}`), '', '#/sobre');
+  bloco('Textos das páginas', `${texto('paginas.sobre', 'Sobre a pousada', 'Deixe uma linha em branco entre parágrafos.', 10)}${texto('paginas.tarifario', 'Tarifário', 'Texto da página Tarifário. Os preços cobrados de verdade ficam em "Preços e regras".', 10)}${texto('paginas.politica', 'Política de cancelamento', '', 9)}${texto('paginas.contato', 'Página de contato', '', 3)}`), '', '/sobre');
 
 ED.contato = () => formulario('contato',
   bloco('Contato', `<div class="ed-2">${campo('contato.telefone', 'Telefone')}${campo('contato.whatsapp', 'WhatsApp (só números, com 55 e DDD)', 'Ex.: 5561900000000')}${campo('contato.instagram', 'Instagram (sem @)')}${campo('contato.email', 'E-mail')}</div>`) +
   bloco('Localização e mapa', `${campo('local.titulo', 'Título da seção')}${texto('local.endereco', 'Endereço (como aparece no site)', '', 2)}${campo('local.enderecoCompleto', 'Endereço completo (botão "Copiar endereço")')}
     <div class="ed-2">${campo('local.lat', 'Latitude', 'Pegue no Google Maps: clique com o botão direito no local.')}${campo('local.lng', 'Longitude')}</div>
     <div class="ed-3">${CMS.local.passos.map((_, i) => `<div class="ed-card">${campo(`local.passos.${i}.titulo`, `Passo ${i + 1} do trajeto`)}${campo(`local.passos.${i}.sub`, 'Detalhe')}</div>`).join('')}</div>`) +
-  bloco('Dados para pagamento (PIX)', `<div class="ed-2">${campo('pix.chave', 'Chave PIX')}${campo('pix.favorecido', 'Favorecido')}${campo('pix.banco', 'Banco')}<div class="ed-2">${campo('pix.agencia', 'Agência')}${campo('pix.conta', 'Conta')}</div>${campo('pix.cidade', 'Cidade (vai no QR Code PIX)', 'Sem acentos. Ex.: Alto Paraiso')}</div><p class="peq">O QR Code e o PIX copia e cola de cada reserva são gerados com esta chave, o nome do favorecido e o valor do sinal.</p>`), '', '#/');
+  bloco('Dados para pagamento (PIX)', `<div class="ed-2">${campo('pix.chave', 'Chave PIX')}${campo('pix.favorecido', 'Favorecido')}${campo('pix.banco', 'Banco')}<div class="ed-2">${campo('pix.agencia', 'Agência')}${campo('pix.conta', 'Conta')}</div>${campo('pix.cidade', 'Cidade (vai no QR Code PIX)', 'Sem acentos. Ex.: Alto Paraiso')}</div><p class="peq">O QR Code e o PIX copia e cola de cada reserva são gerados com esta chave, o nome do favorecido e o valor do sinal.</p>`), '', '/');
 
 ED.cupom = () => {
   const cs = db.get('cupons'), usados = cs.filter(c => c.reserva).length;
@@ -158,10 +158,10 @@ ED.cupom = () => {
     bloco('Pop-up de desconto', `<div class="ed-3"><label class="ed-campo"><span>Pop-up ligado?</span><select data-k="cupom.ativo"><option value="sim" ${CMS.cupom.ativo === 'sim' ? 'selected' : ''}>Sim, mostrar no site</option><option value="nao" ${CMS.cupom.ativo !== 'sim' ? 'selected' : ''}>Não, desligado</option></select></label>
       ${campo('cupom.porcentagem', 'Desconto (%)', 'De 1 a 50. Vale para os cupons pedidos a partir de agora.', 'number')}${campo('cupom.atraso', 'Abrir depois de (segundos)', 'No computador também abre quando o mouse vai sair da página.', 'number')}</div>
       ${campo('cupom.titulo', 'Título', 'Use {p} onde deve aparecer a porcentagem. Ex.: {p}% de desconto na sua primeira estadia')}${texto('cupom.texto', 'Texto', '', 2)}
-      <p><button type="button" class="btn btn-sm btn-claro" onclick="localStorage.removeItem('tg_cupom');window.open(location.pathname+'#/','_blank')"><i class="fa fa-external-link-alt"></i> Ver o pop-up no site</button></p>`,
+      <p><button type="button" class="btn btn-sm btn-claro" onclick="localStorage.removeItem('tg_cupom');window.open('/','_blank')"><i class="fa fa-external-link-alt"></i> Ver o pop-up no site</button></p>`,
       'Abre uma vez para cada visitante nas páginas do site (não aparece para quem está logado nem nas telas de reserva).') +
     bloco(`E-mails cadastrados <span class="badge">${cs.length}</span>`, cs.length ? `<p class="peq">${usados} cupom(ns) já usado(s) em reservas. <button type="button" class="link-acao" onclick="baixarEmailsCupom()">Baixar lista (CSV)</button></p>
-      <table><tr><th>E-mail</th><th>Código</th><th>Desconto</th><th>Pedido em</th><th>Usado</th></tr>${cs.map(c => `<tr><td>${esc(c.email)}</td><td>${esc(c.codigo)}</td><td>${pctTxt(c.porcentagem)}%</td><td>${new Date(c.criado).toLocaleDateString('pt-BR')}</td><td>${c.reserva ? `<a href="#/gestao?aba=reservas&busca=${esc(c.reserva)}">${esc(c.reserva)}</a>` : '—'}</td></tr>`).join('')}</table>`
+      <table><tr><th>E-mail</th><th>Código</th><th>Desconto</th><th>Pedido em</th><th>Usado</th></tr>${cs.map(c => `<tr><td>${esc(c.email)}</td><td>${esc(c.codigo)}</td><td>${pctTxt(c.porcentagem)}%</td><td>${new Date(c.criado).toLocaleDateString('pt-BR')}</td><td>${c.reserva ? `<a href="/gestao?aba=reservas&busca=${esc(c.reserva)}">${esc(c.reserva)}</a>` : '—'}</td></tr>`).join('')}</table>`
       : '<p class="peq">Ninguém pediu o cupom ainda.</p>')) + cuponsDono();
 };
 // ----- cupons criados pelo dono: fica fora do formulário do pop-up (não mexe no que ainda não foi salvo)
@@ -210,12 +210,12 @@ ED.manutencao = () => formulario('manutencao',
       <option value="sim" ${CMS.manutencao.ativo === 'sim' ? 'selected' : ''}>Em construção: site fechado e reservas suspensas</option></select>
       <small>Em construção, os visitantes só veem o aviso abaixo e o servidor recusa reservas, cadastros, mensagens e cupons. A Gestão continua funcionando.</small></label>
     ${campo('manutencao.titulo', 'Título do aviso')}${texto('manutencao.texto', 'Texto do aviso', 'O botão do Instagram usa o perfil de "Contato, mapa e PIX".', 3)}`,
-    'Página que aparece no lugar do site para quem não está logado na Gestão.'), '', '#/');
+    'Página que aparece no lugar do site para quem não está logado na Gestão.'), '', '/');
 
 ED.marca = () => formulario('marca',
   bloco('Logos', `<div class="ed-2">${foto('marca.logo', 'Logo principal (redonda)')}${foto('marca.logoDestaque', 'Logo de destaque')}</div><p class="peq">A logo principal aparece no cabeçalho, no menu da Gestão e, em transparência, sobre a foto do topo. A de destaque aparece na tela de login. Use imagens quadradas.</p>`, 'Cabeçalho de todas as páginas, tela de login e topo da página inicial.') +
   bloco('Rodapé', campo('rodape.pagamento', 'Frase sobre formas de pagamento'), 'Coluna "Formas de pagamento" no rodapé de todas as páginas.') +
-  bloco('Certificado', foto('paginas.certificadoFoto', 'Imagem do certificado Cadastur'), 'Página "Nosso Parceiros", no link do rodapé.'), '', '#/');
+  bloco('Certificado', foto('paginas.certificadoFoto', 'Imagem do certificado Cadastur'), 'Página "Nosso Parceiros", no link do rodapé.'), '', '/');
 
 ED.backup = () => `<div class="ed-bloco"><h3>Backup do conteúdo</h3>
   <p class="peq">As edições ficam salvas no servidor e valem para todos os visitantes. Baixe um backup do conteúdo para guardar uma cópia.</p>
@@ -251,7 +251,7 @@ window.restaurarPadrao = async () => {
 };
 
 // ---------- prévia ao vivo ----------
-const PAGINAS_PREVIA = [['#/', 'Página inicial'], ['#/acomodacoes', 'Acomodações'], ['#/unidade/1', 'Detalhe do chalé'], ['#/fotos', 'Fotos'], ['#/reservas', 'Reservas'], ['#/tarifario', 'Tarifário'], ['#/sobre', 'Sobre'], ['#/politica', 'Política'], ['#/contato', 'Contato'], ['#/certificado', 'Certificado'], ['#/login', 'Login']];
+const PAGINAS_PREVIA = [['/', 'Página inicial'], ['/acomodacoes', 'Acomodações'], ['/unidade/1', 'Detalhe do chalé'], ['/fotos', 'Fotos'], ['/reservas', 'Reservas'], ['/tarifario', 'Tarifário'], ['/sobre', 'Sobre'], ['/politica', 'Política'], ['/contato', 'Contato'], ['/certificado', 'Certificado'], ['/login', 'Login']];
 const previa = () => document.querySelector('#ed-previa');
 function atualizarPrevia() {
   const fr = previa(), f = document.querySelector('.ed-form'); if (!fr || !f) return;
@@ -263,7 +263,7 @@ function atualizarPrevia() {
   } catch (err) { /* campo incompleto: espera a próxima digitação */ }
 }
 function recarregarPrevia() { const fr = previa(); if (fr) fr.contentWindow.location.reload(); }
-window.trocarPaginaPrevia = h => { const fr = previa(); if (fr) { fr.contentWindow.location.hash = h; setTimeout(atualizarPrevia, 120); } };
+window.trocarPaginaPrevia = h => { const fr = previa(); if (fr) { fr.contentWindow.navegar(h); setTimeout(atualizarPrevia, 120); } };
 let tPrevia;
 document.addEventListener('input', e => { if (e.target.closest('.ed-form')) { clearTimeout(tPrevia); tPrevia = setTimeout(atualizarPrevia, 350); } });
 // fotos trocadas/adicionadas também atualizam a prévia
@@ -285,17 +285,17 @@ const INTRO = {
 };
 ADM.site = q => {
   const sec = SECOES.some(s => s[0] === q.sec) ? q.sec : 'inicio';
-  const ver = { inicio: '#/', chales: '#/acomodacoes', precos: '#/tarifario', fotos: '#/fotos', paginas: '#/sobre', contato: '#/contato', marca: '#/', backup: '' }[sec];
+  const ver = { inicio: '/', chales: '/acomodacoes', precos: '/tarifario', fotos: '/fotos', paginas: '/sobre', contato: '/contato', marca: '/', backup: '' }[sec];
   const comPrevia = sec !== 'backup';
   setTimeout(() => { const fr = previa(); if (fr) fr.onload = () => setTimeout(atualizarPrevia, 200); }, 0);
   return `<div class="ed ${comPrevia ? 'com-previa' : ''}">
-    <nav class="ed-secoes" aria-label="Partes do site">${SECOES.map(([k, t]) => `<a href="#/gestao?aba=site&sec=${k}" class="${k === sec ? 'on' : ''}">${t}</a>`).join('')}</nav>
+    <nav class="ed-secoes" aria-label="Partes do site">${SECOES.map(([k, t]) => `<a href="/gestao?aba=site&sec=${k}" class="${k === sec ? 'on' : ''}">${t}</a>`).join('')}</nav>
     <div class="ed-conteudo"><div class="ed-intro"><h2>${SECOES.find(s => s[0] === sec)[1]}</h2><p>${INTRO[sec]}</p></div>${ED[sec]()}</div>
     ${comPrevia ? `<aside class="ed-previa" aria-label="Prévia do site">
       <div class="ed-previa-topo"><span><i class="far fa-eye"></i> Prévia ao vivo</span>
         <select onchange="trocarPaginaPrevia(this.value)" aria-label="Página da prévia">${PAGINAS_PREVIA.map(([h, t]) => `<option value="${h}" ${h === ver ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <a href="${ver}" target="_blank" title="Abrir em nova aba" aria-label="Abrir página em nova aba"><i class="fa fa-external-link-alt"></i></a></div>
-      <div class="ed-previa-moldura"><iframe id="ed-previa" title="Prévia do site" src="${location.pathname}?previa=1${ver}"></iframe></div>
+      <div class="ed-previa-moldura"><iframe id="ed-previa" title="Prévia do site" src="${ver}${ver.includes('?') ? '&' : '?'}previa=1"></iframe></div>
       <p class="ed-previa-nota">Mostra as mudanças enquanto você digita. Só vão para o site quando você salvar.</p>
     </aside>` : ''}
   </div>`;
@@ -303,6 +303,6 @@ ADM.site = q => {
 // aviso ao sair com alterações não salvas
 addEventListener('beforeunload', e => { if (document.querySelector('.ed-form.alterado')) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('click', e => {
-  const a = e.target.closest('a[href^="#/"]');
+  const a = e.target.closest('a[href^="/"]');
   if (a && document.querySelector('.ed-form.alterado') && !confirm('Há alterações não salvas. Sair mesmo assim?')) e.preventDefault();
 }, true);

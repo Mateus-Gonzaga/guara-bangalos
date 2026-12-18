@@ -246,7 +246,7 @@ def linha_reserva(r):
 
 
 def link_reserva(r):
-    return f"{SITE_URL}/#/confirmacao/{r['id']}"
+    return f"{SITE_URL}/confirmacao/{r['id']}"
 
 
 # ---------------------------------------------------------------- validação
@@ -659,8 +659,8 @@ def reservar(req):
                  f"<p>Nova pré-reserva de <b>{esc(r['nome'])}</b> ({esc(r['email'])}, {esc(r['telefone'])}):</p><p>{linha_reserva(r)}</p>"
                  f"<p>Chegada prevista: {esc(r['chegada'] or '—')} · Pagamento: {esc(r['pagamento'])}</p><p>Observações: {esc(r['obs'] or '—')}</p>"
                  + (f"<p>Cupom {cupom}: desconto de {moeda(desconto)} já aplicado no total.</p>" if cupom else '')
-                 +                  f"<p><a href=\"{SITE_URL}/#/gestao?aba=reservas&busca={r['id']}\">Abrir na Gestão</a></p>", responder_para=r['email'])
-    avisar_whatsapp(f"🏡 Nova pré-reserva {r['id']}\n{r['nome']} · {r['telefone']}\n{r['unidade_nome']}: {dbr(r['entrada'])} a {dbr(r['saida'])}\nTotal {moeda(r['total'])} · sinal {moeda(r['sinal'])}\n{SITE_URL}/#/gestao?aba=reservas&busca={r['id']}")
+                 +                  f"<p><a href=\"{SITE_URL}/gestao?aba=reservas&busca={r['id']}\">Abrir na Gestão</a></p>", responder_para=r['email'])
+    avisar_whatsapp(f"🏡 Nova pré-reserva {r['id']}\n{r['nome']} · {r['telefone']}\n{r['unidade_nome']}: {dbr(r['entrada'])} a {dbr(r['saida'])}\nTotal {moeda(r['total'])} · sinal {moeda(r['sinal'])}\n{SITE_URL}/gestao?aba=reservas&busca={r['id']}")
     return publica_reserva(r)
 
 
@@ -689,9 +689,9 @@ def comprovante(req, rid):
         c.execute("UPDATE reservas SET comprovante_nome=?, comprovante_arq=?, comprovante_data=?, status='comprovante' WHERE id=?", (nome, arq, agora(), rid))
     enviar_email(EMAIL_POUSADA, f"[Site] Comprovante da reserva {rid} — {r['nome']}",
                  f"<p>{esc(r['nome'])} enviou o comprovante <b>{esc(nome)}</b> (em anexo) da reserva:</p><p>{linha_reserva(r)}</p>"
-                 f"<p>Sinal esperado: <b>{moeda(r['sinal'])}</b>. Confira o pagamento e confirme a reserva na <a href=\"{SITE_URL}/#/gestao\">Gestão</a>.</p>",
+                 f"<p>Sinal esperado: <b>{moeda(r['sinal'])}</b>. Confira o pagamento e confirme a reserva na <a href=\"{SITE_URL}/gestao\">Gestão</a>.</p>",
                  responder_para=r['email'], anexos=[{'filename': nome, 'content': base64.b64encode(req.corpo).decode()}])
-    avisar_whatsapp(f"📎 Comprovante recebido · reserva {rid}\n{r['nome']} · sinal esperado {moeda(r['sinal'])}\nConfira o pagamento e confirme na Gestão: {SITE_URL}/#/gestao")
+    avisar_whatsapp(f"📎 Comprovante recebido · reserva {rid}\n{r['nome']} · sinal esperado {moeda(r['sinal'])}\nConfira o pagamento e confirme na Gestão: {SITE_URL}/gestao")
     return {'ok': True}
 
 
@@ -819,7 +819,7 @@ def cupom_pedir(req):
                  f"<p>Que bom ter você por aqui!</p><p>Este é o seu cupom de <b>{pct_txt}% de desconto</b> na primeira reserva:</p>"
                  f"<p style=\"font:bold 26px Georgia,serif;letter-spacing:3px;background:#F5F0EA;border:2px dashed #A0522D;border-radius:10px;padding:14px;text-align:center\">{codigo}</p>"
                  f"<p>Escolha o bangalô e as datas e digite o código na tela de confirmação da reserva. O desconto vale para o total da hospedagem, uma vez.</p>"
-                 f"<p><a href=\"{SITE_URL}/#/reservas\" style=\"background:#A0522D;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none\">Escolher as datas</a></p>"
+                 f"<p><a href=\"{SITE_URL}/reservas\" style=\"background:#A0522D;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none\">Escolher as datas</a></p>"
                  f"<p style=\"font-size:12px;color:#7a6f64\">Você recebeu este e-mail porque pediu o cupom no site. Também enviaremos novidades e ofertas da pousada de vez em quando; para não receber mais, é só responder pedindo.</p>")
     return {'ok': True}
 
@@ -933,7 +933,7 @@ def admin_confirmar(req, rid):
     enviar_email(r['email'], f"[Guará Bangalôs] Reserva {rid} confirmada!",
                  f"<p>Olá, {esc(r['nome'])}! Recebemos o pagamento do sinal e sua reserva está <b>confirmada</b>:</p><p>{linha_reserva(r)}</p>"
                  f"<p>Restante a pagar no check-in: <b>{moeda(r['total'] - r['sinal'])}</b>. Check-in a partir das 15h.</p>"
-                 f"<p>Veja como chegar: <a href=\"{SITE_URL}/#/como-chegar\">{SITE_URL.replace('https://', '')}/#/como-chegar</a></p>")
+                 f"<p>Veja como chegar: <a href=\"{SITE_URL}/como-chegar\">{SITE_URL.replace('https://', '')}/como-chegar</a></p>")
     return {'ok': True}
 
 
@@ -975,7 +975,7 @@ def lembretes():
     """Lembrete de check-in para reservas confirmadas e cobrança do sinal após 48 h sem pagamento."""
     hoje = date.today()
     local, contato = cms_local()
-    rota = f"https://www.google.com/maps/dir/?api=1&destination={local.get('lat')},{local.get('lng')}" if local.get('lat') else f'{SITE_URL}/#/como-chegar'
+    rota = f"https://www.google.com/maps/dir/?api=1&destination={local.get('lat')},{local.get('lng')}" if local.get('lat') else f'{SITE_URL}/como-chegar'
     wpp = re.sub(r'\D', '', str(contato.get('whatsapp', '')))
     with conexao() as c:
         chegando = c.execute("SELECT * FROM reservas WHERE status='confirmada' AND lembrete_checkin IS NULL AND entrada >= ? AND entrada <= ?",
@@ -996,7 +996,7 @@ def lembretes():
                      f"Restante a pagar no check-in: <b>{moeda(r['total'] - r['sinal'])}</b>.</p>"
                      + (f"<p><b>Endereço</b><br>{endereco}</p>" if endereco else '')
                      + f"<p><a href=\"{rota}\" style=\"background:#A0522D;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none\">Abrir a rota no mapa</a></p>"
-                     f"<p>Veja o passo a passo do caminho em <a href=\"{SITE_URL}/#/como-chegar\">{SITE_URL.replace('https://', '')}/#/como-chegar</a>.</p>"
+                     f"<p>Veja o passo a passo do caminho em <a href=\"{SITE_URL}/como-chegar\">{SITE_URL.replace('https://', '')}/como-chegar</a>.</p>"
                      + (f"<p>Qualquer dúvida no caminho, chame no WhatsApp: <a href=\"https://wa.me/{wpp}\">wa.me/{wpp}</a>.</p>" if wpp else ''))
     for r in devendo:
         enviar_email(r['email'], f"[Guará Bangalôs] Falta o sinal da reserva {r['id']}",
@@ -1127,6 +1127,8 @@ class Servidor(BaseHTTPRequestHandler):
         alvo = (base / caminho.lstrip('/')).resolve()
         if alvo.is_dir():
             alvo = alvo / 'index.html'
+        if (base not in alvo.parents and alvo != base or not alvo.is_file()) and '.' not in caminho.rsplit('/', 1)[-1]:
+            alvo = base / 'index.html'  # endereço do site (ex.: /reservas): entrega a página e o site decide o que mostrar
         if base not in alvo.parents and alvo != base or not alvo.is_file():
             return self.responder(404, {'erro': 'Não encontrado.'})
         self.arquivo(alvo, mimetypes.guess_type(str(alvo))[0], 'no-cache')

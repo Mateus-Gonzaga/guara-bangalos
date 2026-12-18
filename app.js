@@ -1,6 +1,35 @@
 // Site do Guará Bangalôs. Reservas, contas e mensagens ficam no servidor (api/api.py); o navegador guarda uma cópia em memória.
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
+
+// ---------- endereços limpos (/reservas em vez de #/reservas) ----------
+// links antigos com # (e-mails, favoritos) viram o endereço limpo
+if (location.hash.startsWith('#/')) history.replaceState(null, '', location.hash.slice(1) || '/');
+const rota = () => location.pathname + location.search;
+function navegar(url) {
+  url = String(url || '/').replace(/^#/, '');
+  if (!url.startsWith('/')) url = '/' + url;
+  if (url !== rota()) history.pushState(null, '', url);
+  setTimeout(aoMudarRota); // depois da tela atual terminar (como a troca de # fazia)
+}
+function aoMudarRota() {
+  render();
+  // logado, os dados podem ter mudado no servidor: busca de novo
+  if (typeof sessao === 'function' && sessao()) carregarDados().then(() => render({ manter: true }));
+}
+addEventListener('popstate', aoMudarRota);
+// links internos trocam de página sem recarregar
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const href = a.getAttribute('href');
+  if (href === '#') { e.preventDefault(); return; }
+  if (a.target === '_blank' || a.hasAttribute('download')) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin || /^\/(api|img)\//.test(u.pathname) || /\.[a-z0-9]{2,5}$/i.test(u.pathname)) return;
+  e.preventDefault();
+  navegar(u.pathname + u.search);
+});
 const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dBR = iso => iso.split('-').reverse().join('/');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -84,7 +113,7 @@ const amanha = () => { const d = new Date(); d.setDate(d.getDate() + 1); return 
 window.buscar = f => {
   const p = new URLSearchParams(new FormData(f));
   if (p.get('saida') <= p.get('entrada')) return alert('A saída precisa ser depois da entrada.');
-  location.hash = '#/reservas?' + p;
+  navegar('/reservas?' + p);
 };
 // visualizador estilo Magnific Popup: setas, teclado e contador
 let lbLista = [], lbI = 0;
@@ -100,7 +129,7 @@ const lbMostrar = () => {
 };
 window.zoom = (src, el) => {
   const grupo = el && el.closest('.galeria');
-  const full = i => i.dataset.full ? new URL(i.dataset.full, location.href).href : i.src;
+  const full = i => i.dataset.full ? new URL(i.dataset.full, document.baseURI).href : i.src;
   lbLista = grupo ? [...grupo.querySelectorAll('img')].map(full) : [src];
   lbI = Math.max(0, lbLista.indexOf(el ? full(el) : src)); lbMostrar();
   $('#lightbox').classList.add('on');
@@ -141,7 +170,7 @@ P[''] = () => `
     <img loading="lazy" decoding="async" src="${urlMidia(CMS.home.chalesFoto)}" alt="">
     <div><h3 class="addon-title">${esc(CMS.home.chalesTitulo)}</h3>
       ${paragrafos(CMS.home.chalesTexto)}
-      <a class="sppb-btn sppb-btn-primary" href="#/acomodacoes">Saiba mais</a></div>
+      <a class="sppb-btn sppb-btn-primary" href="/acomodacoes">Saiba mais</a></div>
   </div></section>
   <section class="features wow"><div class="container">
     <h3 class="addon-title">${esc(CMS.home.destaquesTitulo)}</h3><p>${esc(CMS.home.destaquesTexto)}</p>
@@ -151,7 +180,7 @@ P[''] = () => `
   <section class="sec-piscina wow"><div class="container row2">
     <div><h3 class="addon-title">${esc(CMS.home.piscinaTitulo)}</h3>
       ${paragrafos(CMS.home.piscinaTexto)}<br>
-      <a class="sppb-btn sppb-btn-default" href="#/fotos">Veja mais</a></div>
+      <a class="sppb-btn sppb-btn-default" href="/fotos">Veja mais</a></div>
     <img loading="lazy" decoding="async" src="${urlMidia(CMS.home.piscinaFoto)}" alt="">
   </div></section>`;
 
@@ -159,7 +188,7 @@ P[''] = () => `
 // faixa roxa com título + "Você está aqui" (páginas de menu do Joomla)
 // cabeçalho das páginas internas: faixa com a foto do pôr do sol e o título em serifa
 const banda = (t, crumb = t, sub = '') => `<section class="cab-pagina" style="background-image:linear-gradient(rgba(42,33,24,.62),rgba(42,33,24,.78)), url('${urlMidia(CMS.home.heroFoto)}')"><div class="container">
-  <nav class="trilha" aria-label="Você está aqui"><a href="#/">Início</a><span aria-hidden="true">/</span><span>${crumb}</span></nav>
+  <nav class="trilha" aria-label="Você está aqui"><a href="/">Início</a><span aria-hidden="true">/</span><span>${crumb}</span></nav>
   <h1>${t}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
 // página de texto: cabeçalho + coluna de leitura
 const artigo = (t, _acessos, _rating, corpo, sub = '') => banda(t, t, sub) + `<section class="pagina-texto"><div class="container"><article class="leitura">${corpo}
@@ -178,14 +207,14 @@ const icone = a => { const k = Object.keys(ICONES).find(k => a.toLowerCase().inc
 const frases = u => u.resto.filter(l => /\.$/.test(l) && l.length > 40 && !/^(Check-|Trabalhamos|Pagamento|Café da manhã)/.test(l));
 P.acomodacoes = () => banda('Acomodações', 'Acomodações', `${UN.length} unidades no cerrado da Chapada dos Veadeiros.`) + `<section class="pagina-texto"><div class="container lista-unidades">
   ${UN.map(u => `<article class="un-card">
-    <a class="un-foto" href="#/unidade/${u.id}" aria-label="Ver ${esc(u.nome)}"><img src="${u.fotos[0] || ''}" alt="" loading="eager" decoding="async"></a>
+    <a class="un-foto" href="/unidade/${u.id}" aria-label="Ver ${esc(u.nome)}"><img src="${u.fotos[0] || ''}" alt="" loading="eager" decoding="async"></a>
     <div class="un-info">
-      <h2><a href="#/unidade/${u.id}">${esc(u.nome)}</a></h2>
+      <h2><a href="/unidade/${u.id}">${esc(u.nome)}</a></h2>
       <p class="un-meta">${esc(u.categoria)}, até ${u.capacidade} pessoas</p>
       <p class="un-desc">${esc((frases(u)[0] || u.resto.find(l => /\.$/.test(l)) || '').slice(0, 170))}</p>
       <ul class="chips">${u.amen.slice(0, 4).map(a => `<li>${icone(a)} ${esc(a)}</li>`).join('')}</ul>
       <div class="un-rodape"><p class="un-preco">a partir de ${precoDe(aPartirDe(u), aPartirDeAlta(u))} por noite</p>
-        <a class="btn btn-claro" href="#/unidade/${u.id}">Ver detalhes</a><a class="btn" href="#/reservas?unidade=${u.id}">Reservar</a></div>
+        <a class="btn btn-claro" href="/unidade/${u.id}">Ver detalhes</a><a class="btn" href="/reservas?unidade=${u.id}">Reservar</a></div>
     </div></article>`).join('')}
 </div></section>`;
 
@@ -209,7 +238,7 @@ P.unidade = id => {
       <aside class="caixa-reserva">
         <p class="un-preco">a partir de ${precoDe(aPartirDe(u), aPartirDeAlta(u))} por noite</p>
         <p class="peq">${esc(u.categoria)}, até ${u.capacidade} pessoas. Diária para ${u.inclusos} pessoas; adicional de ${fmt(+CMS.precos.extra)} por pessoa extra.</p>
-        <a class="btn btn-block" href="#/reservas?unidade=${u.id}">Ver datas e reservar</a>
+        <a class="btn btn-block" href="/reservas?unidade=${u.id}">Ver datas e reservar</a>
         <p class="peq">Mínimo de ${CMS.precos.minNoites} noites. ${CMS.precos.sinal}% na reserva, o restante no check-in.</p>
       </aside>
     </div></div></section>`;
@@ -227,7 +256,7 @@ function mosaico(fotos, titulo, max = 5) {
   </div>`;
 }
 window.abrirFoto = (id, i) => {
-  lbLista = listas[id].fotos.map(f => new URL(f, location.href).href); lbI = i; lbMostrar();
+  lbLista = listas[id].fotos.map(f => new URL(f, document.baseURI).href); lbI = i; lbMostrar();
   $('#lightbox').classList.add('on');
 };
 window.verTodas = id => {
@@ -250,7 +279,7 @@ P.tarifario = () => {
     ${temBaixa() ? `<h3 class="tarifa-baixa">Baixa temporada</h3><p class="peq">${(CMS.baixas || []).filter(([x, y]) => y >= hoje()).map(([x, y, nome]) => `${nome ? esc(nome) + ': ' : ''}${dBR(x)} a ${dBR(y)}`).join(' · ')}</p>
     <div class="precos-grade">${+p.baixaSemana > 0 ? `<div class="preco-card"><span>Semana (baixa)</span>${precoDe(+p.baixaSemana, +p.semana)}<small>por noite, casal</small></div>` : ''}${+p.baixaFds > 0 ? `<div class="preco-card"><span>Fim de semana (baixa)</span>${precoDe(+p.baixaFds, +p.fds)}<small>por noite, casal</small></div>` : ''}</div>` : ''}
     <ul class="regras"><li>Pessoa extra (criança ou adulto): <b>${fmt(+p.extra)}</b> por noite. Bebês não pagam.</li><li>Mínimo de <b>${p.minNoites} noites</b>. Em feriados prolongados, só o período inteiro.</li><li>Pagamento: <b>${p.sinal}%</b> na reserva e o restante no check-in, por PIX ou transferência.</li></ul>
-    ${paragrafos(CMS.paginas.tarifario)}<p><a href="#/politica">Ver a política de cancelamento</a></p>`, 'Valores para um casal. Algumas unidades têm preço diferente.');
+    ${paragrafos(CMS.paginas.tarifario)}<p><a href="/politica">Ver a política de cancelamento</a></p>`, 'Valores para um casal. Algumas unidades têm preço diferente.');
 };
 
 // ---------- Reservas: cartões de datas como no motor de reservas original ----------
@@ -277,7 +306,7 @@ P.disponibilidade = q => {
   const lista = sel === 'todos' ? UN : [unidade(sel)];
   return banda('Disponibilidades') + `<section class="page-body"><div class="container">
     <h2 class="disp-titulo">Consulta Disponibilidade</h2>
-    <form class="form-disp" onsubmit="event.preventDefault();location.hash='#/disponibilidade?'+new URLSearchParams(new FormData(this))">
+    <form class="form-disp" onsubmit="event.preventDefault();navegar('/disponibilidade?'+new URLSearchParams(new FormData(this)))">
       <label>Selecione uma unidade:<select name="unidades">${UN.map(u => `<option value="${u.id}" ${sel == u.id ? 'selected' : ''}>${u.nome}</option>`).join('')}<option value="todos" ${sel === 'todos' ? 'selected' : ''}>-- TODOS --</option></select></label>
       <label>Data inicial:<input type="date" name="entrada" value="${q.entrada || ''}"></label>
       <label>Data final:<input type="date" name="saida" value="${q.saida || ''}"></label>
@@ -336,7 +365,7 @@ P.contato = () => {
         <li><i class="far fa-envelope"></i><span><small>E-mail</small><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></span></li>
         <li><i class="fab fa-instagram"></i><span><small>Instagram</small><a href="https://instagram.com/${esc(C.instagram)}" target="_blank" rel="noopener">@${esc(C.instagram)}</a></span></li>
         <li><i class="far fa-clock"></i><span><small>Atendimento</small>Todos os dias, das 8h às 20h</span></li>
-        <li><i class="fa fa-map-marker-alt"></i><span><small>Endereço</small>${esc(CMS.local.enderecoCompleto)}<a class="ct-mapa" href="#/como-chegar">Ver como chegar</a></span></li>
+        <li><i class="fa fa-map-marker-alt"></i><span><small>Endereço</small>${esc(CMS.local.enderecoCompleto)}<a class="ct-mapa" href="/como-chegar">Ver como chegar</a></span></li>
       </ul>
     </aside>
   </div></section>`;
@@ -355,10 +384,10 @@ window.enviarContato = async f => {
 P.politica = () => artigo('Política de cancelamento', 0, null, paragrafos(CMS.paginas.politica) + `
   <div class="cancelar-aviso"><h2>Precisa cancelar uma reserva?</h2>
     <p>Entre na sua conta e abra <b>Minhas reservas</b>. Lá você vê o prazo de cada reserva e cancela com um clique.</p>
-    <a class="btn" href="#/login?volta=${encodeURIComponent('#/minhas-reservas')}">Entrar e ver minhas reservas</a></div>`);
+    <a class="btn" href="/login?volta=${encodeURIComponent('/minhas-reservas')}">Entrar e ver minhas reservas</a></div>`);
 P.certificado = () => artigo('Certificado Cadastur', 0, null, CMS.paginas.certificadoFoto ? `<p class="centro"><img src="${urlMidia(CMS.paginas.certificadoFoto)}" style="max-width:640px;cursor:zoom-in" onclick="zoom(this.src)" alt="Certificado Cadastur"></p>` : '<p>O cadastro no Cadastur (Ministério do Turismo) está em andamento. A imagem do certificado pode ser enviada em Gestão &gt; Editar site &gt; Logos e rodapé.</p>');
 
-P['404'] = () => banda('Página não encontrada') + `<section class="centro"><a class="btn" href="#/">Voltar ao início</a></section>`;
+P['404'] = () => banda('Página não encontrada') + `<section class="centro"><a class="btn" href="/">Voltar ao início</a></section>`;
 
 // ---------- roteador ----------
 // render(): troca de página volta ao topo; render({ manter: true }) redesenha no mesmo lugar
@@ -371,24 +400,24 @@ function telaManutencao() {
     <div class="manut-caixa"><img class="manut-logo" src="${urlMidia(CMS.marca.logo)}" alt="${esc(CMS.marca.nome)}">
       <span class="manut-selo">Em construção</span><h1>${esc(M.titulo || CMS.marca.nome)}</h1>${paragrafos(M.texto)}
       ${C.instagram ? `<a class="btn manut-btn" href="https://instagram.com/${esc(C.instagram)}" target="_blank" rel="noopener"><i class="fab fa-instagram" aria-hidden="true"></i> @${esc(C.instagram)}</a>` : ''}
-      <a class="manut-entrar" href="#/login">Área da pousada</a></div></section>`;
+      <a class="manut-entrar" href="/login">Área da pousada</a></div></section>`;
 }
 function render(opcoes = {}) {
   const yAntes = window.scrollY;
-  const [path, qs] = location.hash.replace(/^#\/?/, '').split('?');
-  const [rota, arg] = path.split('/');
+  const [path, qs] = rota().replace(/^\/?/, '').split('?');
+  const [pagina, arg] = path.split('/');
   const q = Object.fromEntries(new URLSearchParams(qs || ''));
-  const fn = P[rota] || P['404'];
-  const fechado = emManutencao() && !ROTAS_ABERTAS.includes(rota);
+  const fn = P[pagina] || P['404'];
+  const fechado = emManutencao() && !ROTAS_ABERTAS.includes(pagina);
   document.body.classList.toggle('modo-manutencao', fechado);
   let robots = document.querySelector('meta[name=robots]');
   if (fechado && !robots) { robots = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }); document.head.appendChild(robots); }
   else if (!fechado && robots) robots.remove();
   document.documentElement.classList.remove('carregando'); // conteúdo certo pronto: mostra a página
   if (fechado) app.innerHTML = telaManutencao();
-  else if (rota === 'unidade' || rota === 'confirmacao') app.innerHTML = fn(arg);
+  else if (pagina === 'unidade' || pagina === 'confirmacao') app.innerHTML = fn(arg);
   else app.innerHTML = fn(q);
-  document.querySelectorAll('#menu a, .oc-menu a').forEach(a => a.classList.toggle('ativo', a.getAttribute('href') === '#/' + rota));
+  document.querySelectorAll('#menu a, .oc-menu a').forEach(a => a.classList.toggle('ativo', a.getAttribute('href') === '/' + pagina));
   atualizarMenu();
   aplicarGlobais();
   document.body.classList.remove('menu-aberto');
@@ -431,7 +460,7 @@ function negritoChapada(raiz) {
 function aplicarGlobais() {
   const C = CMS.contato, L = CMS.local;
   // a seção "Como chegar" (mapa) aparece só na página inicial
-  const loc = $('#localizacao'); if (loc) loc.hidden = !/^#?\/?$/.test(location.hash.split('?')[0]);
+  const loc = $('#localizacao'); if (loc) loc.hidden = !/^\/?$/.test(rota().split('?')[0]);
   document.querySelectorAll('.marca .logo-image').forEach(el => { const u = urlMidia(CMS.marca.logo); if (el.getAttribute('src') !== u) el.src = u; });
   const pg = $('#sp-bottom .col-pag p'); if (pg) pg.textContent = CMS.rodape.pagamento;
   document.querySelectorAll('.marca-nome').forEach(el => el.innerHTML = esc(CMS.marca.nome) + (CMS.marca.slogan ? `<small>${esc(CMS.marca.slogan)}</small>` : ''));
@@ -471,7 +500,5 @@ addEventListener('scroll', () => {
 $('#offcanvas .oc-menu').innerHTML = $('#menu').innerHTML.replace('id="link-login"', '');
 $('#offcanvas').addEventListener('click', e => { if (e.target.tagName === 'A') document.body.classList.remove('menu-aberto'); });
 addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('menu-aberto'); });
-addEventListener('hashchange', render);
-// logado, os dados podem ter mudado no servidor: busca de novo ao trocar de página
-addEventListener('hashchange', () => { if (sessao()) carregarDados().then(() => render({ manter: true })); });
+
 // a primeira renderização acontece no fim de conta.js

@@ -11,7 +11,7 @@ async function sair() {
   const adm = ehAdmin();
   try { await api('/api/sair', { metodo: 'POST' }); } catch (e) { /* já saiu */ }
   sessionStorage.removeItem('tg_sessao'); localStorage.removeItem('tg_sessao');
-  await carregarDados(); location.hash = adm ? '#/login' : '#/'; render();
+  await carregarDados(); navegar(adm ? '/login' : '/'); render();
 }
 window.sair = sair;
 const ehAdmin = () => sessao()?.tipo === 'admin';
@@ -19,7 +19,7 @@ const hospedeAtual = () => sessao()?.tipo === 'hospede' ? db._d.hospede || null 
 // depois de entrar/sair/agir: busca os dados de novo e vai para a página
 async function irPara(destinoHash) {
   await carregarDados();
-  if (location.hash === destinoHash) render(); else location.hash = destinoHash;
+  if (rota() === destinoHash) render(); else navegar(destinoHash);
 }
 // mostra o erro do servidor no campo certo (quando ele diz qual é) ou numa caixa
 function erroServidor(f, e, caixa) {
@@ -125,10 +125,10 @@ window.hospedes = (k, d) => {
 function redesenharCal() { const el = $('#reserva-app'); if (el) { el.outerHTML = reservaHTML(); sincronizarEndereco(); } }
 // grava a escolha atual no endereço (sem recarregar): voltar, atualizar ou compartilhar o link mantém tudo igual
 function sincronizarEndereco() {
-  if (!/^#\/reservas/.test(location.hash)) return;
+  if (!/^\/reservas/.test(rota())) return;
   const p = { unidade: cal.u, adultos: cal.ad, criancas: cal.cr, bebe: cal.bb, ...(cal.ent && cal.sai ? { entrada: cal.ent, saida: cal.sai } : {}) };
-  const novo = '#/reservas?' + new URLSearchParams(p);
-  if (location.hash !== novo) history.replaceState(null, '', location.pathname + location.search + novo);
+  const novo = '/reservas?' + new URLSearchParams(p);
+  if (rota() !== novo) history.replaceState(null, '', novo);
   cal.busca = novo;
 }
 const cabe = x => cal.ad + cal.cr <= +x.capacidade;
@@ -156,7 +156,7 @@ function reservaHTML() {
   let resumo;
   if (p === 3) {
     const o = comCupom(orcamento(u, cal.ent, cal.sai, cal.ad, cal.cr));
-    const link = '#/reservar?' + new URLSearchParams({ entrada: cal.ent, saida: cal.sai, adultos: cal.ad, criancas: cal.cr, bebe: cal.bb, unidade: u.id });
+    const link = '/reservar?' + new URLSearchParams({ entrada: cal.ent, saida: cal.sai, adultos: cal.ad, criancas: cal.cr, bebe: cal.bb, unidade: u.id });
     resumo = `<div class="rs-datas"><div><span>Entrada</span><b>${dBR(cal.ent)}</b><small>a partir das 15h</small></div><div><span>Saída</span><b>${dBR(cal.sai)}</b><small>até as 12h</small></div></div>
       <div class="rs-hosp">${stepper('ad', 'Adultos', '')}${stepper('cr', 'Crianças', '1 a 12 anos')}${stepper('bb', 'Bebês', 'até 12 meses, não pagam')}</div>
       <details class="rs-conta"><summary><span>${o.ns.length} noites${o.extras ? `, ${o.extras} pessoa(s) extra` : ''}</span><span>ver detalhes</span></summary><ul>${o.linhas.map(l => `<li><span>${dBR(l.d).slice(0, 5)} · ${l.tipo}</span><span>${l.cheio ? `<s class="preco-alta">${fmt(l.cheio + l.extra)}</s> ` : ''}${fmt(l.v + l.extra)}</span></li>`).join('')}</ul></details>
@@ -190,7 +190,7 @@ function reservaHTML() {
 }
 
 P.reservas = q => {
-  const nova = cal.busca !== location.hash; // endereço novo (busca da página inicial, link, voltar)
+  const nova = cal.busca !== rota(); // endereço novo (busca da página inicial, link, voltar)
   if (nova) {
     if (q.unidade && unidade(q.unidade)) cal = { ...cal, u: +q.unidade };
     if (q.adultos) { cal.ad = Math.max(1, +q.adultos || 2); cal.cr = Math.max(0, +q.criancas || 0); cal.bb = Math.max(0, +q.bebe || 0); }
@@ -205,7 +205,7 @@ P.reservas = q => {
     else { cal.ent = null; cal.sai = null; cal.msg = regra || (UN.some(x => !ocupado(x.id, q.entrada, q.saida)) ? `Nenhuma unidade livre nessas datas comporta ${cal.ad + cal.cr} pessoas. Veja outras datas ou fale com a gente.` : 'Nenhuma unidade livre nessas datas. Veja outras datas no calendário.'); }
     cal.mes = primeiroDoMes(q.entrada < hoje() ? hoje() : q.entrada);
   }
-  if (nova) { cal.busca = location.hash; setTimeout(sincronizarEndereco); } // grava no endereço o chalé que ficou escolhido
+  if (nova) { cal.busca = rota(); setTimeout(sincronizarEndereco); } // grava no endereço o chalé que ficou escolhido
   if (!cal.mes) cal.mes = primeiroDoMes(hoje());
   return banda('Reservas', 'Reservas', 'Escolha a unidade e as datas. O total aparece na hora.') + `<section class="pagina-texto"><div class="container">${reservaHTML()}</div></section>`;
 };
@@ -235,12 +235,12 @@ function qrPix(texto) {
 
 P.reservar = q => {
   const u = unidade(q.unidade);
-  if (!u || !q.entrada || !q.saida) { location.hash = '#/reservas'; return ''; }
+  if (!u || !q.entrada || !q.saida) { navegar('/reservas'); return ''; }
   const regra = regraPeriodo(q.entrada, q.saida);
-  if (regra || ocupado(u.id, q.entrada, q.saida)) return banda('Reservas') + `<section class="page-body"><div class="container"><div class="alert-danger">${regra || 'Período não disponível.'}</div><a class="btn" href="#/reservas">Voltar</a></div></section>`;
+  if (regra || ocupado(u.id, q.entrada, q.saida)) return banda('Reservas') + `<section class="page-body"><div class="container"><div class="alert-danger">${regra || 'Período não disponível.'}</div><a class="btn" href="/reservas">Voltar</a></div></section>`;
   const h = hospedeAtual();
   const o = comCupom(orcamento(u, q.entrada, q.saida, q.adultos, q.criancas));
-  const voltar = encodeURIComponent(location.hash);
+  const voltar = encodeURIComponent(rota());
   const dados = h ? `<form id="dados" class="checkout-box" onsubmit="event.preventDefault();confirmarReserva(this)">
       <div class="checkout-title"><h3>Seus dados</h3></div>
       <div class="pad">
@@ -250,7 +250,7 @@ P.reservar = q => {
       <div class="linha"><label>Horário previsto de chegada<input type="time" name="chegada" min="15:00" value="15:00"></label>
         <label>Forma de pagamento<select name="pagamento"><option>PIX</option><option>TED</option><option>Transferência bancária</option></select></label></div>
       <label>Observações<textarea name="obs" rows="3"></textarea></label>
-      <label class="check"><input type="checkbox" required> Li e aceito a&nbsp;<a href="#/politica" target="_blank">política de cancelamento</a></label>
+      <label class="check"><input type="checkbox" required> Li e aceito a&nbsp;<a href="/politica" target="_blank">política de cancelamento</a></label>
       <button class="btn btn-block">Confirmar reserva</button></div></form>`
     : `<div id="dados" class="checkout-box"><div class="checkout-title"><h3>Identificação</h3></div><div class="pad">
       <p>Para concluir a reserva, entre na sua conta ou crie um cadastro.</p>
@@ -259,7 +259,7 @@ P.reservar = q => {
         <label>Senha <span class="star">*</span><input type="password" name="senha" required></label>
         <button class="btn btn-block">Acessar</button><div id="ret-login"></div></form>
       ${blocoGoogle(decodeURIComponent(voltar))}
-      <p style="margin-top:14px">Não possui uma conta? <a href="#/cadastro?volta=${voltar}">Cadastre-se</a></p></div></div>`;
+      <p style="margin-top:14px">Não possui uma conta? <a href="/cadastro?volta=${voltar}">Cadastre-se</a></p></div></div>`;
   return banda('Reservas') + `<section class="page-body layout-confirmacaoreserva"><div class="container"><div class="checkout">
     ${dados}
     <div id="resumo" class="checkout-box"><div class="checkout-title"><h3>Resumo</h3></div><div class="pad">
@@ -278,7 +278,7 @@ P.reservar = q => {
 };
 
 window.confirmarReserva = f => ocupado_(f, async () => {
-  const q = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1]));
+  const q = Object.fromEntries(new URLSearchParams(rota().split('?')[1]));
   const u = unidade(q.unidade), h = hospedeAtual();
   if (!h) return;
   const o = orcamento(u, q.entrada, q.saida, q.adultos, q.criancas);
@@ -290,7 +290,7 @@ window.confirmarReserva = f => ocupado_(f, async () => {
       total: o.total, sinal: o.sinal, nome: d.nome, celular: d.celular, chegada: d.chegada, pagamento: d.pagamento, obs: d.obs, cupom: d.cupom } });
     cupomAplicado = null;
     toast('Pré-reserva feita! Enviamos os detalhes para o seu e-mail.');
-    await irPara('#/confirmacao/' + r.id);
+    await irPara('/confirmacao/' + r.id);
   } catch (e) { alert(e.message); if (e.status === 409) atualizar(); }
 });
 
@@ -318,7 +318,7 @@ P.confirmacao = id => {
       <p>Sinal (50%): ${fmt(r.sinal)} · Restante no check-in: ${fmt(r.total - r.sinal)}</p>
       ${r.comprovante ? `<p>Comprovante: ${esc(r.comprovante.nome)} (${new Date(r.comprovante.data).toLocaleString('pt-BR')})</p>` : ''}
       ${pagar}
-      <p style="margin-top:16px"><a class="btn" href="#/minhas-reservas">Minhas reservas</a></p></div>
+      <p style="margin-top:16px"><a class="btn" href="/minhas-reservas">Minhas reservas</a></p></div>
   </div></section>`;
 };
 // QR ilustrativo (não é um PIX válido)
@@ -349,8 +349,8 @@ window.enviarComprovante = (id, f) => ocupado_(f, async () => {
 // Layout igual ao original (Joomla + motor de reservas), com melhorias marcadas como "melhoria".
 
 // volta para a página onde a pessoa estava depois de entrar (melhoria)
-const irParaLogin = () => { location.hash = '#/login?volta=' + encodeURIComponent(location.hash); return ''; };
-const destino = (volta, padrao) => volta ? decodeURIComponent(volta) : padrao;
+const irParaLogin = () => { navegar('/login?volta=' + encodeURIComponent(rota())); return ''; };
+const destino = (volta, padrao) => volta ? decodeURIComponent(volta).replace(/^#/, '') : padrao;
 
 // campo de senha com olho e aviso de Caps Lock (melhoria)
 const campoSenha = (name, extra = '') => `<div class="senha-wrap"><span class="addon-ic"><i class="fa fa-key"></i></span>
@@ -390,8 +390,8 @@ const limparErros = f => f.querySelectorAll('.invalido').forEach(l => { l.classL
 
 // ----- Login (igual ao original: usuário, senha com chave, lembrar-me, Acessar, links) -----
 P.login = q => {
-  if (ehAdmin()) { location.hash = destino(q.volta, '#/gestao'); return ''; }
-  if (hospedeAtual()) { location.hash = destino(q.volta, '#/minhas-reservas'); return ''; }
+  if (ehAdmin()) { navegar(destino(q.volta, '/gestao')); return ''; }
+  if (hospedeAtual()) { navegar(destino(q.volta, '/minhas-reservas')); return ''; }
   if (q.view === 'reset') return P.recuperar(q);
   if (q.view === 'codigo') return P.loginCodigo(q);
   const v = q.volta ? `&volta=${encodeURIComponent(q.volta)}` : '';
@@ -402,10 +402,10 @@ P.login = q => {
     <label>Senha${campoSenha('senha', 'required autocomplete="current-password"')}</label>
     <label class="check"><input type="checkbox" name="lembrar"> Manter conectado</label>
     <button class="btn btn-block">Entrar</button><div id="ret-login"></div>
-    <a class="btn-codigo" href="#/login?view=codigo${v}"><i class="far fa-envelope"></i> Entrar com código por e-mail</a>
+    <a class="btn-codigo" href="/login?view=codigo${v}"><i class="far fa-envelope"></i> Entrar com código por e-mail</a>
     ${blocoGoogle(q.volta)}
-    <div class="login-links"><a href="#/login?view=reset">Esqueceu sua senha?</a><a href="#/cadastro${q.volta ? '?volta=' + encodeURIComponent(q.volta) : ''}">Criar conta de hóspede</a></div>
-    <a class="voltar-site" href="#/">← Voltar ao site</a>
+    <div class="login-links"><a href="/login?view=reset">Esqueceu sua senha?</a><a href="/cadastro${q.volta ? '?volta=' + encodeURIComponent(q.volta) : ''}">Criar conta de hóspede</a></div>
+    <a class="voltar-site" href="/">← Voltar ao site</a>
   </form></section>`;
 };
 
@@ -436,8 +436,8 @@ async function entrarGoogle(resp) {
   try {
     const r = await api('/api/login-google', { metodo: 'POST', dados: { credencial: resp.credential, lembrar: true } });
     entrarComo({ tipo: r.tipo, token: r.token }, true);
-    if (r.completar) { toast('Falta pouco: complete seu CPF e celular.'); return irPara('#/meus-dados?completar=1' + (volta ? '&volta=' + encodeURIComponent(volta) : '')); }
-    await irPara(destino(volta, r.tipo === 'admin' ? '#/gestao' : '#/minhas-reservas'));
+    if (r.completar) { toast('Falta pouco: complete seu CPF e celular.'); return irPara('/meus-dados?completar=1' + (volta ? '&volta=' + encodeURIComponent(volta) : '')); }
+    await irPara(destino(volta, r.tipo === 'admin' ? '/gestao' : '/minhas-reservas'));
   } catch (e) { if (out) out.textContent = e.message; else alert(e.message); }
 }
 
@@ -451,7 +451,7 @@ window.entrar = (f, volta) => ocupado_(f, async () => {
   try {
     const r = await api('/api/login', { metodo: 'POST', dados: { usuario, senha, lembrar: !!lembrar } });
     entrarComo({ tipo: r.tipo, token: r.token }, lembrar);
-    await irPara(destino(volta, r.tipo === 'admin' ? '#/gestao' : '#/minhas-reservas'));
+    await irPara(destino(volta, r.tipo === 'admin' ? '/gestao' : '/minhas-reservas'));
   } catch (e) { out.innerHTML = `<p class="aviso erro">${esc(e.message)}</p>`; }
 });
 
@@ -464,20 +464,20 @@ P.loginCodigo = q => `<section class="login-unico"><div class="adm-card login-pa
   <form onsubmit="event.preventDefault();entrarComCodigo(this,'${esc(q.volta || '')}')"><input type="hidden" name="email" value="${esc(q.email)}">
     <label>Código <span class="star">*</span><input name="codigo" inputmode="numeric" maxlength="6" required autocomplete="one-time-code" class="codigo"></label>
     <button class="btn">Entrar</button></form>`}
-  <div id="ret-rec"></div><a class="voltar-site" href="#/login">← Entrar com senha</a></div></section>`;
+  <div id="ret-rec"></div><a class="voltar-site" href="/login">← Entrar com senha</a></div></section>`;
 window.pedirCodigoLogin = (f, volta) => ocupado_(f, async () => {
   const email = f.email.value.trim().toLowerCase();
   try { await api('/api/codigo-login', { metodo: 'POST', dados: { email } }); }
   catch (e) { return $('#ret-rec').innerHTML = `<p class="aviso erro">${esc(e.message)}</p>`; }
   // a resposta é a mesma exista ou não a conta (não revela quem é cliente)
-  location.hash = '#/login?' + new URLSearchParams({ view: 'codigo', email, ...(volta ? { volta: decodeURIComponent(volta) } : {}) });
+  navegar('/login?' + new URLSearchParams({ view: 'codigo', email, ...(volta ? { volta: decodeURIComponent(volta) } : {}) }));
 });
 window.entrarComCodigo = (f, volta) => ocupado_(f, async () => {
   const d = Object.fromEntries(new FormData(f));
   try {
     const r = await api('/api/entrar-codigo', { metodo: 'POST', dados: { email: d.email, codigo: d.codigo } });
     entrarComo({ tipo: r.tipo, token: r.token });
-    await irPara(destino(volta, '#/minhas-reservas'));
+    await irPara(destino(volta, '/minhas-reservas'));
   } catch (e) { $('#ret-rec').innerHTML = `<p class="aviso erro">${esc(e.message)}</p>`; }
 });
 
@@ -498,7 +498,7 @@ P.cadastro = q => `<section class="page-body"><div class="container"><div class=
     <label class="estado">Estado:<select name="estado"><option value="">Selecione...</option>${ESTADOS.map(e => `<option>${e}</option>`).join('')}</select></label>
     <button class="btn">Enviar</button><div id="ret-cad"></div>
   </form>
-  <p class="ja-tenho">Já tem cadastro? <a href="#/login${q.volta ? '?volta=' + encodeURIComponent(q.volta) : ''}">Entrar</a></p>
+  <p class="ja-tenho">Já tem cadastro? <a href="/login${q.volta ? '?volta=' + encodeURIComponent(q.volta) : ''}">Entrar</a></p>
 </div></div></section>`;
 window.cadastrar = (f, volta) => ocupado_(f, async () => {
   const d = Object.fromEntries(new FormData(f));
@@ -515,7 +515,7 @@ window.cadastrar = (f, volta) => ocupado_(f, async () => {
     const r = await api('/api/cadastro', { metodo: 'POST', dados: { nome: d.nome, cpf: d.cpf, celular: d.celular, email: d.email, estado: d.estado, senha: d.senha } });
     entrarComo({ tipo: r.tipo, token: r.token });
     toast('Conta criada!');
-    await irPara(destino(volta, '#/minhas-reservas'));
+    await irPara(destino(volta, '/minhas-reservas'));
   } catch (e) { erroServidor(f, e, '#ret-cad'); }
 });
 
@@ -530,12 +530,12 @@ P.recuperar = q => `<section class="login-unico"><div class="adm-card login-pass
     <label>Nova senha <span class="star">*</span>${campoSenha('senha', 'minlength="6" required autocomplete="new-password" oninput="medirSenha(this)"')}
       <div class="forca" data-n=""><i></i><i></i><i></i><i></i><span></span></div></label>
     <button class="btn">Enviar</button></form>`}
-  <div id="ret-rec"></div><a class="voltar-site" href="#/login">← Voltar ao login</a></div></section>`;
+  <div id="ret-rec"></div><a class="voltar-site" href="/login">← Voltar ao login</a></div></section>`;
 window.pedirCodigo = f => ocupado_(f, async () => {
   const email = f.email.value.trim().toLowerCase();
   try { await api('/api/recuperar', { metodo: 'POST', dados: { email } }); }
   catch (e) { return $('#ret-rec').innerHTML = `<p class="aviso erro">${esc(e.message)}</p>`; }
-  location.hash = '#/login?' + new URLSearchParams({ view: 'reset', codigo: '', email });
+  navegar('/login?' + new URLSearchParams({ view: 'reset', codigo: '', email }));
 });
 window.trocarSenha = f => ocupado_(f, async () => {
   const d = Object.fromEntries(new FormData(f));
@@ -543,13 +543,13 @@ window.trocarSenha = f => ocupado_(f, async () => {
   if (d.senha.length < 6) return erroCampo(f, 'senha', 'A senha precisa ter pelo menos 6 caracteres.');
   try { await api('/api/redefinir', { metodo: 'POST', dados: { email: d.email, codigo: d.codigo, senha: d.senha } }); }
   catch (e) { return erroServidor(f, e, '#ret-rec'); }
-  $('#ret-rec').innerHTML = '<p class="aviso">Senha alterada. <a href="#/login">Entrar agora</a></p>';
+  $('#ret-rec').innerHTML = '<p class="aviso">Senha alterada. <a href="/login">Entrar agora</a></p>';
 });
 
 // ---------- Área do hóspede: cabeçalho com abas (Minhas reservas / Meus dados) ----------
 const areaHospede = (h, aba, corpo) => banda('Área do hóspede', 'Área do hóspede') + `<section class="pagina-texto"><div class="container area-h">
   <div class="ah-topo"><div class="ah-ola"><span class="ah-avatar" aria-hidden="true">${esc(h.nome.trim().charAt(0).toUpperCase())}</span><div><b>Olá, ${esc(h.nome.split(' ')[0])}</b><small>${esc(h.email)}</small></div></div>
-    <nav class="ah-abas" aria-label="Área do hóspede"><a href="#/minhas-reservas" class="${aba === 'reservas' ? 'on' : ''}"><i class="far fa-calendar-check"></i> Minhas reservas</a><a href="#/meus-dados" class="${aba === 'dados' ? 'on' : ''}"><i class="far fa-user"></i> Meus dados</a><button type="button" onclick="sair()"><i class="fa fa-sign-out-alt"></i> Sair</button></nav></div>
+    <nav class="ah-abas" aria-label="Área do hóspede"><a href="/minhas-reservas" class="${aba === 'reservas' ? 'on' : ''}"><i class="far fa-calendar-check"></i> Minhas reservas</a><a href="/meus-dados" class="${aba === 'dados' ? 'on' : ''}"><i class="far fa-user"></i> Meus dados</a><button type="button" onclick="sair()"><i class="fa fa-sign-out-alt"></i> Sair</button></nav></div>
   ${corpo}</div></section>`;
 const diasAte = iso => Math.round((new Date(iso + 'T12:00') - new Date(hoje() + 'T12:00')) / 864e5);
 const podeCancelar = r => r.status === 'aguardando' || (r.status !== 'cancelada' && diasAte(r.entrada) >= 15);
@@ -581,8 +581,8 @@ window.salvarDados = f => ocupado_(f, async () => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return erroCampo(f, 'email', 'E-mail inválido.');
   try { await api('/api/eu', { metodo: 'PUT', dados: d }); await carregarDados(); }
   catch (e) { return erroServidor(f, e, '#ret-dados'); }
-  const volta = new URLSearchParams(location.hash.split('?')[1] || '').get('volta');
-  if (volta) { toast('Cadastro completo!'); location.hash = volta; return; }
+  const volta = new URLSearchParams(rota().split('?')[1] || '').get('volta');
+  if (volta) { toast('Cadastro completo!'); navegar(volta); return; }
   $('#ret-dados').innerHTML = '<p class="aviso">Dados salvos.</p>';
 });
 window.alterarSenha = f => ocupado_(f, async () => {
@@ -606,7 +606,7 @@ P['minhas-reservas'] = () => {
   const nomeUn = r => (unidade(r.unidade) || { nome: 'Unidade' }).nome, fotoUn = r => (unidade(r.unidade) || { fotos: [] }).fotos[0] || '';
   const destaque = proximas[0];
   const quando = r => { const n = diasAte(r.entrada); return r.entrada <= d ? 'Hospedado agora' : n === 1 ? 'Amanhã' : `Faltam ${n} dias`; };
-  const acoes = (r, grande) => `${r.status === 'aguardando' ? `<a class="btn ${grande ? '' : 'btn-sm'}" href="#/confirmacao/${r.id}"><i class="fa fa-qrcode"></i> Pagar sinal</a>` : `<a class="btn btn-claro ${grande ? '' : 'btn-sm'}" href="#/confirmacao/${r.id}">Ver reserva</a>`}
+  const acoes = (r, grande) => `${r.status === 'aguardando' ? `<a class="btn ${grande ? '' : 'btn-sm'}" href="/confirmacao/${r.id}"><i class="fa fa-qrcode"></i> Pagar sinal</a>` : `<a class="btn btn-claro ${grande ? '' : 'btn-sm'}" href="/confirmacao/${r.id}">Ver reserva</a>`}
     ${podeCancelar(r) ? `<button class="link-acao" onclick="cancelarMinha('${r.id}')">Cancelar</button>` : ''}`;
   const cartao = r => `<article class="rh-card ${r.status}"><img src="${fotoUn(r)}" alt="" loading="lazy"><div class="rh-info">
       <div class="rh-linha1"><h3>${esc(nomeUn(r))}</h3>${selo(r.status)}</div>
@@ -620,10 +620,10 @@ P['minhas-reservas'] = () => {
       <div class="rh-dest-info"><p class="rh-rotulo">Sua próxima estadia</p><h2>${esc(nomeUn(destaque))}</h2>
         <div class="rh-datas-g"><div><span>Entrada</span><b>${dBR(destaque.entrada)}</b><small>a partir das 15h</small></div><div><span>Saída</span><b>${dBR(destaque.saida)}</b><small>até as 12h</small></div></div>
         <p class="rh-status">${selo(destaque.status)} <span>${destaque.status === 'aguardando' ? `Pague o sinal de <b>${fmt(destaque.sinal || destaque.total / 2)}</b> para garantir as datas.` : destaque.status === 'comprovante' ? 'Recebemos seu comprovante. Vamos confirmar em breve.' : `Restante no check-in: <b>${fmt(destaque.total - (destaque.sinal || destaque.total / 2))}</b>.`}</span></p>
-        <div class="rh-dest-acoes">${acoes(destaque, true)}<a class="btn btn-claro" href="#/como-chegar"><i class="fa fa-route"></i> Como chegar</a><a class="btn btn-claro" target="_blank" rel="noopener" href="https://wa.me/${esc(CMS.contato.whatsapp)}?text=${msg}"><i class="fab fa-whatsapp"></i> Falar com a pousada</a></div>
-      </div></section>` : `<section class="rh-vazio"><i class="far fa-calendar-plus"></i><h2>Nenhuma estadia marcada</h2><p>Escolha um bangalô e as datas. O total aparece na hora.</p><a class="btn" href="#/reservas">Fazer uma reserva</a></section>`;
+        <div class="rh-dest-acoes">${acoes(destaque, true)}<a class="btn btn-claro" href="/como-chegar"><i class="fa fa-route"></i> Como chegar</a><a class="btn btn-claro" target="_blank" rel="noopener" href="https://wa.me/${esc(CMS.contato.whatsapp)}?text=${msg}"><i class="fab fa-whatsapp"></i> Falar com a pousada</a></div>
+      </div></section>` : `<section class="rh-vazio"><i class="far fa-calendar-plus"></i><h2>Nenhuma estadia marcada</h2><p>Escolha um bangalô e as datas. O total aparece na hora.</p><a class="btn" href="/reservas">Fazer uma reserva</a></section>`;
   return areaHospede(h, 'reservas', hero + grupo('Próximas', proximas.slice(1)) + grupo('Anteriores', anteriores) + grupo('Canceladas', canceladas)
-    + (rs.length ? `<p class="rh-politica">Cancelamento sem custo até 15 dias antes do check-in. <a href="#/politica">Ver política</a></p>` : ''));
+    + (rs.length ? `<p class="rh-politica">Cancelamento sem custo até 15 dias antes do check-in. <a href="/politica">Ver política</a></p>` : ''));
 };
 window.cancelarMinha = async id => {
   const r = db.get('reservas').find(x => x.id === id); if (!r) return;
@@ -670,9 +670,9 @@ window.abrirEmail = titulo => {
 // Quem fecha não vê de novo por 30 dias; quem pede o cupom não vê mais.
 const pctTxt = p => String(+p).replace('.', ',');
 const cupomLigado = () => CMS.cupom && CMS.cupom.ativo === 'sim' && +CMS.cupom.porcentagem > 0;
-const ROTAS_SEM_CUPOM = /^#\/(gestao|login|cadastro|reservar|confirmacao|minhas-reservas|meus-dados|admin)/;
+const ROTAS_SEM_CUPOM = /^\/(gestao|login|cadastro|reservar|confirmacao|minhas-reservas|meus-dados|admin)/;
 function podeMostrarCupom() {
-  if (!cupomLigado() || emManutencao() || sessao() || ROTAS_SEM_CUPOM.test(location.hash) || document.querySelector('.cupom-modal')) return false;
+  if (!cupomLigado() || emManutencao() || sessao() || ROTAS_SEM_CUPOM.test(rota()) || document.querySelector('.cupom-modal')) return false;
   const v = JSON.parse(localStorage.getItem('tg_cupom') || '{}');
   return !v.enviado && !(v.fechado && Date.now() - v.fechado < 30 * 864e5);
 }
@@ -717,7 +717,7 @@ function abrirCupom() {
         <h2 id="cupom-tit">Confira seu e-mail</h2>
         <p class="cupom-texto">Mandamos o código de ${pctTxt(C.porcentagem)}% para <b>${esc(email)}</b>. Se não aparecer em alguns minutos, olhe também no spam.</p>
         <p class="cupom-texto">Use o código na tela de confirmação da reserva.</p>
-        <a class="btn btn-block" href="#/reservas">Escolher as datas</a>`;
+        <a class="btn btn-block" href="/reservas">Escolher as datas</a>`;
       d.querySelector('.cupom-passo a').onclick = () => fechar(false);
     } catch (err) { erro.textContent = err.message; b.disabled = false; b.classList.remove('carregando'); }
   };
@@ -736,7 +736,7 @@ document.addEventListener('mouseout', e => { if (!e.relatedTarget && e.clientY <
 // ---------- cupom na confirmação da reserva ----------
 let cupomAplicado = null; // { codigo, porcentagem }
 // data de entrada da estadia que está na tela (calendário ou confirmação)
-const entradaNaTela = () => /^#\/reservas/.test(location.hash) ? cal.ent : new URLSearchParams(location.hash.split('?')[1] || '').get('entrada');
+const entradaNaTela = () => /^\/reservas/.test(rota()) ? cal.ent : new URLSearchParams(rota().split('?')[1] || '').get('entrada');
 const redesenharReserva = () => { if ($('#reserva-app')) redesenharCal(); else render({ manter: true }); };
 window.aplicarCupom = async f => {
   const cod = f.cupom.value.trim().toUpperCase(), out = f.querySelector('.cupom-ret');
@@ -771,9 +771,9 @@ const caixaCupom = o => cupomAplicado && cupomForaDaData()
 function atualizarMenu() {
   const s = sessao(), link = $('#link-login'); if (!link) return;
   document.querySelectorAll('#menu .extra').forEach(e => e.remove());
-  if (s?.tipo === 'admin') { link.textContent = 'Gestão'; link.href = '#/gestao'; }
-  else if (s?.tipo === 'hospede') { link.textContent = 'Área do hóspede'; link.href = '#/minhas-reservas'; }
-  else { link.textContent = 'Entrar'; link.href = '#/login'; }
+  if (s?.tipo === 'admin') { link.textContent = 'Gestão'; link.href = '/gestao'; }
+  else if (s?.tipo === 'hospede') { link.textContent = 'Área do hóspede'; link.href = '/minhas-reservas'; }
+  else { link.textContent = 'Entrar'; link.href = '/login'; }
   if (s) link.insertAdjacentHTML('afterend', '<a href="#" class="extra" onclick="event.preventDefault();sair()">Sair</a>');
   $('#offcanvas .oc-menu').innerHTML = $('#menu').innerHTML.replace('id="link-login"', '');
 }
