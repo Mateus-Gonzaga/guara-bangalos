@@ -1,7 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="carregando">
 <head>
 <meta charset="utf-8">
+<!-- até o site saber se está no ar ou em construção, nada aparece (evita piscar o conteúdo) -->
+<style>html.carregando, html.carregando body { background:#2A2118; } html.carregando #pagina, html.carregando #offcanvas { visibility:hidden; }</style>
+<script>setTimeout(function () { document.documentElement.classList.remove('carregando'); }, 6000);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guará Bangalôs · Ecolodge na Chapada dos Veadeiros</title>
 <meta name="description" content="Bangalôs e casa no cerrado da Chapada dos Veadeiros, em Alto Paraíso de Goiás. Veja as acomodações, preços e reserve online.">

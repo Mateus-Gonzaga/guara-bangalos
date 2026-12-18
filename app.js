@@ -384,6 +384,7 @@ function render(opcoes = {}) {
   let robots = document.querySelector('meta[name=robots]');
   if (fechado && !robots) { robots = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }); document.head.appendChild(robots); }
   else if (!fechado && robots) robots.remove();
+  document.documentElement.classList.remove('carregando'); // conteúdo certo pronto: mostra a página
   if (fechado) app.innerHTML = telaManutencao();
   else if (rota === 'unidade' || rota === 'confirmacao') app.innerHTML = fn(arg);
   else app.innerHTML = fn(q);
