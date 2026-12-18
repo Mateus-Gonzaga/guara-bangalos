@@ -76,7 +76,7 @@ const CMS_PADRAO = () => ({
     ['2026-12-30', '2027-01-02', 'Réveillon'], ['2027-02-06', '2027-02-09', 'Carnaval'],
     ['2027-03-26', '2027-03-27', 'Semana Santa'], ['2027-04-17', '2027-04-20', 'Tiradentes'],
   ],
-  manutencao: { ativo: 'nao', titulo: 'Guará Bangalôs', texto: 'Site indisponível no momento. Em breve, novidades.' },
+  manutencao: { ativo: 'nao', titulo: 'Guará Bangalôs', texto: 'Site indisponível no momento. Em breve, novidades. Nos acompanhe no Instagram.' },
   cupom: { ativo: 'nao', porcentagem: 10, titulo: '{p}% de desconto na sua primeira estadia', texto: 'Deixe seu e-mail e receba o código para usar na primeira reserva no site.', atraso: 8 },
   pix: { chave: '+5561984171381', favorecido: 'Bruno', banco: '336 · Banco C6 S.A.', agencia: '0001', conta: '27698882-5', cidade: 'Alto Paraiso' },
   pet: { titulo: 'Seu pet é bem-vindo', texto: 'Aceitamos cães e gatos de pequeno e médio porte. Para o conforto de todos, pedimos:\n\n• Carteira de vacinação em dia (incluindo a antirrábica), apresentada no check-in.\n• Avise na reserva que vai levar o pet (campo Observações).\n• Até 2 animais por bangalô.\n• Nas áreas comuns, o pet fica sempre acompanhado e na guia.\n• Camas e sofás não são para os pets: traga a caminha dele.\n• Recolha as necessidades do seu pet.\n• Danos causados pelo animal são de responsabilidade do tutor.\n\nFicou com alguma dúvida? Fale com a gente pelo WhatsApp.' },
