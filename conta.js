@@ -122,7 +122,16 @@ window.hospedes = (k, d) => {
   if (cal.ad + cal.cr > u.capacidade) cal[k] -= d;
   redesenharCal();
 };
-function redesenharCal() { const el = $('#reserva-app'); if (el) el.outerHTML = reservaHTML(); }
+function redesenharCal() { const el = $('#reserva-app'); if (el) { el.outerHTML = reservaHTML(); sincronizarEndereco(); } }
+// grava a escolha atual no endereço (sem recarregar): voltar, atualizar ou compartilhar o link mantém tudo igual
+function sincronizarEndereco() {
+  if (!/^#\/reservas/.test(location.hash)) return;
+  const p = { unidade: cal.u, adultos: cal.ad, criancas: cal.cr, bebe: cal.bb, ...(cal.ent && cal.sai ? { entrada: cal.ent, saida: cal.sai } : {}) };
+  const novo = '#/reservas?' + new URLSearchParams(p);
+  if (location.hash !== novo) history.replaceState(null, '', location.pathname + location.search + novo);
+  cal.busca = novo;
+}
+const cabe = x => cal.ad + cal.cr <= +x.capacidade;
 
 // prévia ao vivo: com a entrada marcada, passar o mouse pinta o período e mostra noites e total
 document.addEventListener('mouseover', e => {
@@ -154,14 +163,14 @@ function reservaHTML() {
       ${caixaCupom(o)}
       <div class="rs-total"><span>Total</span>${precoTotal(o)}</div>
       <p class="rs-sinal">${fmt(o.sinal)} na reserva e ${fmt(o.total - o.sinal)} no check-in.</p>
-      <a class="btn btn-block rs-ir" href="${link}">Continuar reserva</a>`;
+      ${cabe(u) ? `<a class="btn btn-block rs-ir" href="${link}">Continuar reserva</a>` : `<p class="cal-msg" role="alert">${esc(u.nome)} recebe até ${u.capacidade} pessoas (adultos e crianças). Diminua a quantidade ou escolha outra unidade.</p>`}`;
   } else {
     resumo = `<div class="rs-datas vazio"><div class="${p === 1 ? 'agora' : 'ok'}"><span>Entrada</span><b>${cal.ent ? dBR(cal.ent) : 'Escolha no calendário'}</b></div><div class="${p === 2 ? 'agora' : ''}"><span>Saída</span><b>${p === 2 ? 'Escolha no calendário' : '—'}</b></div></div>
       <p class="rs-dica">Mínimo de ${CMS.precos.minNoites} noites. Em feriados prolongados, só o período inteiro.</p>`;
   }
   return `<div id="reserva-app" class="reserva-app">
     <ol class="passos" aria-label="Etapas">${['Escolha a entrada', 'Escolha a saída', 'Hóspedes e total'].map((t, i) => `<li class="${i + 1 === p ? 'atual' : i + 1 < p ? 'feito' : ''}" ${i + 1 === p ? 'aria-current="step"' : ''}><span>${i + 1 < p ? '<i class="fa fa-check"></i>' : i + 1}</span>${t}</li>`).join('')}</ol>
-    <div class="rs-unidades" role="radiogroup" aria-label="Unidade">${UN.map(x => `<button type="button" role="radio" aria-checked="${x.id === u.id}" class="rs-un ${x.id === u.id ? 'on' : ''} ${livreNoPeriodo(x) ? '' : 'indisp'}" onclick="trocarUnidade(${x.id})">
+    <div class="rs-unidades" role="radiogroup" aria-label="Unidade">${UN.map(x => `<button type="button" role="radio" aria-checked="${x.id === u.id}" class="rs-un ${x.id === u.id ? 'on' : ''} ${livreNoPeriodo(x) && cabe(x) ? '' : 'indisp'}" onclick="trocarUnidade(${x.id})">
       <img src="${x.fotos[0] || ''}" alt=""><span><b>${esc(x.nome.replace(' (duas suítes)', ''))}</b><small>até ${x.capacidade} pessoas · desde ${curto(aPartirDe(x))}</small>${cal.ent && cal.sai ? `<em>${livreNoPeriodo(x) ? 'Livre nessas datas' : 'Ocupado nessas datas'}</em>` : ''}</span></button>`).join('')}</div>
     <div class="rs-corpo">
       <div class="rs-cal">
@@ -181,17 +190,22 @@ function reservaHTML() {
 }
 
 P.reservas = q => {
-  if (!cal.u || !unidade(cal.u) || (q.unidade && +q.unidade !== cal.u)) cal = { ...cal, u: +(q.unidade || (unidade(cal.u) ? cal.u : UN[0].id)), ent: null, sai: null };
-  if (q.adultos) { cal.ad = +q.adultos || 2; cal.cr = +q.criancas || 0; cal.bb = +q.bebe || 0; }
-  const temBusca = q.entrada && q.saida && q.saida > q.entrada && cal.busca !== location.hash;
-  if (temBusca) {
-    cal.busca = location.hash;
+  const nova = cal.busca !== location.hash; // endereço novo (busca da página inicial, link, voltar)
+  if (nova) {
+    if (q.unidade && unidade(q.unidade)) cal = { ...cal, u: +q.unidade };
+    if (q.adultos) { cal.ad = Math.max(1, +q.adultos || 2); cal.cr = Math.max(0, +q.criancas || 0); cal.bb = Math.max(0, +q.bebe || 0); }
+  }
+  if (!cal.u || !unidade(cal.u)) cal = { ...cal, u: UN[0].id, ent: null, sai: null };
+  if (nova && q.entrada && q.saida && q.saida > q.entrada) {
     const regra = regraPeriodo(q.entrada, q.saida);
-    const livre = UN.find(x => x.id === cal.u && !ocupado(x.id, q.entrada, q.saida)) || UN.find(x => !ocupado(x.id, q.entrada, q.saida));
+    // prefere o chalé do endereço; senão o primeiro livre que comporte todo mundo
+    const serve = x => !ocupado(x.id, q.entrada, q.saida) && cabe(x);
+    const livre = UN.find(x => x.id === cal.u && serve(x)) || UN.find(serve);
     if (!regra && livre) { cal = { ...cal, u: livre.id, ent: q.entrada, sai: q.saida, msg: '' }; }
-    else { cal.ent = null; cal.sai = null; cal.msg = regra || 'Nenhuma unidade livre nessas datas. Veja outras datas no calendário.'; }
+    else { cal.ent = null; cal.sai = null; cal.msg = regra || (UN.some(x => !ocupado(x.id, q.entrada, q.saida)) ? `Nenhuma unidade livre nessas datas comporta ${cal.ad + cal.cr} pessoas. Veja outras datas ou fale com a gente.` : 'Nenhuma unidade livre nessas datas. Veja outras datas no calendário.'); }
     cal.mes = primeiroDoMes(q.entrada < hoje() ? hoje() : q.entrada);
   }
+  if (nova) { cal.busca = location.hash; setTimeout(sincronizarEndereco); } // grava no endereço o chalé que ficou escolhido
   if (!cal.mes) cal.mes = primeiroDoMes(hoje());
   return banda('Reservas', 'Reservas', 'Escolha a unidade e as datas. O total aparece na hora.') + `<section class="pagina-texto"><div class="container">${reservaHTML()}</div></section>`;
 };
